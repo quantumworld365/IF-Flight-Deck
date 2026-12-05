@@ -14,6 +14,7 @@
   <link id="apple-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23070d19'/%3E%3Cpath d='M364 388 332 234l68-68c28-28 38-66 28-84-18-10-56 0-84 28l-68 68-154-32c-10-2-18 2-22 10l-6 10c-4 10-2 20 6 26l108 66-38 56H104l-18 18 56 38 38 56 18-18v-56l56-38 66 108c6 8 16 10 26 6l10-6c8-4 12-12 10-22z' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <link id="pwa-manifest-link" rel="manifest" href="" />
   <script>
+    const APP_BUILD_VERSION = '2026.12.05.v10';
     (function setupNativePWA() {
       try {
         const canvas = document.createElement('canvas');
@@ -76,31 +77,18 @@
 
         if ('serviceWorker' in navigator && location.protocol === 'https:') {
           const swCode = `
-            const CACHE_NAME = 'if-flight-deck-v4';
+            const CACHE_NAME = 'if-flight-deck-${APP_BUILD_VERSION}';
             self.addEventListener('install', (e) => self.skipWaiting());
             self.addEventListener('activate', (e) => {
               e.waitUntil(
-                caches.keys().then((keys) =>
-                  Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-                ).then(() => self.clients.claim())
+                caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
               );
+              self.clients.claim();
             });
             self.addEventListener('fetch', (e) => {
               if (e.request.method !== 'GET') return;
-              if (e.request.mode === 'navigate') {
-                e.respondWith(
-                  fetch(e.request, { cache: 'no-store' })
-                    .then((res) => {
-                      const copy = res.clone();
-                      caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)).catch(() => {});
-                      return res;
-                    })
-                    .catch(() => caches.match(e.request))
-                );
-                return;
-              }
               e.respondWith(
-                fetch(e.request)
+                fetch(e.request, { cache: 'no-cache' })
                   .then((res) => {
                     const copy = res.clone();
                     caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)).catch(() => {});
@@ -168,8 +156,6 @@
       background: linear-gradient(160deg, #121d31 0%, #0b1220 100%);
       border: 1px solid #1e2d42;
       box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      content-visibility: auto;
-      contain-intrinsic-size: 270px;
       transition: transform 0.15s ease-out, border-color 0.15s ease-out;
     }
     .fleet-card:active {
@@ -284,7 +270,7 @@
           <input
             id="search-input"
             type="text"
-            placeholder="Search aircraft, Boeing, Airbus, ICAO (e.g. A359)"
+            placeholder="Search aircraft, Boeing, Airbus, ICAO (e.g. A35K, B77L)"
             class="w-full bg-[#090f1c] text-sm text-white placeholder-slate-500 pl-9 pr-9 py-2 rounded-xl border border-[#1e2d42] focus:outline-none focus:border-sky-400/60"
           />
           <button id="clear-search" onclick="clearSearch()" class="hidden absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-white p-1">
@@ -353,7 +339,7 @@
             <div class="flex items-center justify-between text-xs mb-1">
               <span class="text-slate-300 font-semibold">Freight & Cargo <span class="text-[10px] text-slate-500">(kg)</span></span>
               <div class="flex items-center gap-1.5">
-                <input id="perf-cargo-num" type="number" min="0" max="60000" step="100" oninput="syncPerfInput('cargo', this.value)" class="w-20 bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-0.5 text-right font-mono text-xs font-bold text-white focus:outline-none focus:border-sky-400" />
+                <input id="perf-cargo-num" type="number" min="0" max="110000" step="100" oninput="syncPerfInput('cargo', this.value)" class="w-20 bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-0.5 text-right font-mono text-xs font-bold text-white focus:outline-none focus:border-sky-400" />
                 <span id="perf-cargo-max" class="font-mono text-[10px] text-slate-400">kg</span>
               </div>
             </div>
@@ -405,7 +391,7 @@
             <span class="w-1.5 h-4 rounded-full bg-amber-400"></span>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">2. Runway & Surface Weather</h2>
           </div>
-          <button id="fetch-metar-btn" onclick="fetchLiveMetar()" class="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/45 text-[10px] font-bold text-sky-300 hover:bg-sky-500/30 transition flex items-center gap-1">
+          <button id="fetch-metar-btn" onclick="fetchLiveMetar(false)" class="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/45 text-[10px] font-bold text-sky-300 hover:bg-sky-500/30 transition flex items-center gap-1">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
             </svg>
@@ -534,7 +520,7 @@
         <div class="mt-2.5 bg-[#060b14] px-2.5 py-2 rounded-xl border border-[#1e2d42]">
           <div class="flex items-center justify-between">
             <span class="text-[9px] font-mono uppercase text-slate-500">ACTIVE METAR BRIEFING</span>
-            <span id="metar-source-tag" class="text-[9px] font-mono font-bold text-slate-500">SIMULATED</span>
+            <span id="metar-source-tag" class="text-[9px] font-mono font-bold text-emerald-400">AUTO-SYNC</span>
           </div>
           <p id="metar-raw-text" class="font-mono text-[11px] text-sky-300 mt-0.5 break-words">VABB 041200Z 25014KT 9999 FEW025 28/19 Q1012 NOSIG</p>
         </div>
@@ -547,7 +533,7 @@
             <span class="w-1.5 h-4 rounded-full bg-emerald-400"></span>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">3. OPT Takeoff Calculation</h2>
           </div>
-          <span class="font-mono text-[10px] text-slate-400">EFB CALC v3.3</span>
+          <span class="font-mono text-[10px] text-slate-400">EFB CALC v3.4</span>
         </div>
 
         <div id="dispatch-banner" class="rounded-xl p-3 mb-3 bg-emerald-500/15 border border-emerald-400/40 flex items-center gap-2.5">
@@ -639,7 +625,7 @@
           id="route-search-input"
           type="text"
           oninput="renderRoutesList()"
-          placeholder="Search ICAO (VABB, OMDB, KJFK), flight no, airline, aircraft..."
+          placeholder="Search ICAO (VABB, KJFK), flight no, airline, aircraft..."
           class="w-full bg-[#090f1c] text-sm text-white placeholder-slate-500 pl-9 pr-9 py-2 rounded-xl border border-[#1e2d42] focus:outline-none focus:border-amber-400/60"
         />
         <button id="clear-route-search" onclick="clearRouteSearch()" class="hidden absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-white p-1">
@@ -769,14 +755,11 @@
       </div>
     </div>
 
-    <!-- Full-Screen Zoom Viewer for All 4 Real Photos -->
-    <div id="lightbox-modal" class="hidden fixed inset-0 z-[60] bg-[#040811]/98 flex flex-col justify-between p-4 animate-fade-in">
-      <div class="flex items-center justify-between pt-2">
+    <!-- Full-Screen Vertical Scrollable Gallery for All 4 Photos -->
+    <div id="lightbox-modal" class="hidden fixed inset-0 z-[60] bg-[#040811]/98 flex flex-col p-4 animate-fade-in">
+      <div class="flex items-center justify-between pt-1 pb-3 border-b border-[#1e2d42] shrink-0">
         <div>
-          <div class="flex items-center gap-2">
-            <span id="lightbox-counter" class="px-2.5 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/35 font-mono text-xs font-bold text-sky-300">PHOTO 1 / 4</span>
-            <span id="lightbox-view-label" class="text-xs font-semibold text-amber-400">Real Photo 1</span>
-          </div>
+          <span class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/35 font-mono text-[10px] font-bold text-sky-300">ALL 4 GALLERY PHOTOS</span>
           <h4 id="lightbox-title" class="text-sm font-bold text-white mt-1">Aircraft Gallery</h4>
         </div>
         <button onclick="closeLightbox()" class="w-10 h-10 rounded-full bg-[#0e1624] border border-white/20 flex items-center justify-center text-white hover:bg-rose-500/20">
@@ -785,6 +768,9 @@
           </svg>
         </button>
       </div>
+
+      <div id="lightbox-visual-container" class="flex-1 overflow-y-auto no-scrollbar py-3 space-y-3"></div>
+    </div>
 
       <div id="lightbox-stage" class="relative flex-1 flex items-center justify-center my-4 overflow-hidden select-none rounded-2xl border border-[#1e2d42] bg-[#080f1d]">
         <div id="lightbox-visual-container" class="w-full h-full flex items-center justify-center"></div>
@@ -819,14 +805,14 @@
       </div>
     </div>
 
-    <!-- Add Custom VA Route Modal -->
+    <!-- Add Custom VA Route Modal + Waypoint Smart Route Importer -->
     <div id="add-route-modal" class="hidden fixed inset-0 z-50 flex justify-center items-end sm:items-center bg-black/85 animate-fade-in">
       <div class="absolute inset-0" onclick="closeAddRouteModal()"></div>
       <div class="relative w-full max-w-[480px] max-h-[92vh] bg-[#080f1d] border-t sm:border border-sky-400/35 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
         <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220]">
           <div>
             <h3 class="text-sm font-extrabold text-white">Add Published VA Route</h3>
-            <p class="text-[10px] text-slate-400">IFVARB / Waypoint VA roster route save karein</p>
+            <p class="text-[10px] text-slate-400">IFVARB / Waypoint VA roster route paste ya manual save karein</p>
           </div>
           <button onclick="closeAddRouteModal()" class="w-8 h-8 rounded-full bg-[#111b2e] border border-white/15 flex items-center justify-center text-white">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
@@ -836,6 +822,23 @@
         </div>
 
         <form onsubmit="saveCustomVaRoute(event)" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3">
+          <!-- Waypoint / IFVARB Smart Importer Box -->
+          <div class="bg-[#0b1526] border border-amber-400/40 rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Waypoint / IFVARB Smart Importer</span>
+              <button type="button" onclick="parseWaypointPaste()" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[10px] active:scale-95 transition">
+                Auto-Fill Form
+              </button>
+            </div>
+            <textarea
+              id="va-smart-paste"
+              rows="2"
+              placeholder="Waypoint / SimBrief text paste karein (e.g. AI131 VABB-EGLL B789 FL380 3896NM VABB SID ANOLI P574...)"
+              class="w-full bg-[#070d19] border border-[#1e2d42] rounded-xl px-2.5 py-1.5 font-mono text-[11px] text-sky-200 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+            ></textarea>
+            <p id="va-parse-status" class="text-[10px] text-slate-400">Flight no, ICAO airports, aircraft, FL, distance & waypoints auto-fill honge.</p>
+          </div>
+
           <div class="grid grid-cols-3 gap-2">
             <div class="col-span-2">
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Virtual Airline Name *</label>
@@ -1043,7 +1046,11 @@
     }
 
     /**
-     * Complete 26 Infinite Flight Aircraft Fleet Dataset
+     * =========================================================================
+     * COMPLETE 26 INFINITE FLIGHT AIRCRAFT FLEET DATASET
+     * Tip: Kisi bhi aircraft ke 'photos: ["", "", "", ""]' mein aap apni 4 image
+     * URLs directly paste kar sakte hain — blank chhodne par real photos auto-load hongi!
+     * =========================================================================
      */
     const AIRCRAFT_FLEET = [
       {
@@ -1051,51 +1058,21 @@
         name: 'Airbus A380-800',
         manufacturer: 'Airbus',
         icao: 'A388',
-        wikiQuery: 'Airbus A380 Emirates Lufthansa',
+        wikiQuery: 'Airbus A380-800 Emirates Lufthansa',
+        photos: ['https://upload.wikimedia.org/wikipedia/commons/0/09/A6-EDY_A380_Emirates_31_jan_2013_jfk_%288442269364%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
+                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/HL7622_-_Korean_Air_Lines_-_Airbus_A380-861_-_ICN.jpg/1280px-HL7622_-_Korean_Air_Lines_-_Airbus_A380-861_-_ICN.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Emirates_Airbus_A380-861_%28A6-EOV%29_landing_at_Manchester_Airport.jpg/1280px-Emirates_Airbus_A380-861_%28A6-EOV%29_landing_at_Manchester_Airport.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+                 'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2026/01/lufthansa-a380-ireland.jpg'],
         category: 'Widebody',
         wake: 'SUPER (J)',
         engines: '4× Rolls-Royce Trent 970 / GP7270',
         airframe: { body: 'doubledeck', engines: 4, tail: 'standard', sweep: 33.5 },
         liveries: [
-          {
-            airline: 'EMIRATES',
-            reg: 'A6-EEU',
-            fuselage: '#f8fafc',
-            belly: '#e2e8f0',
-            tailBg: '#dc2626',
-            tailAccent: '#16a34a',
-            titleColor: '#b45309',
-            nacelle: '#f1f5f9',
-            skyTop: '#0c274d',
-            skyBot: '#1d4ed8',
-            photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg/800px-A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg'
-          },
-          {
-            airline: 'LUFTHANSA',
-            reg: 'D-AIMA',
-            fuselage: '#f8fafc',
-            belly: '#cbd5e1',
-            tailBg: '#0f172a',
-            tailAccent: '#f59e0b',
-            titleColor: '#0f172a',
-            nacelle: '#0f172a',
-            skyTop: '#1e1b4b',
-            skyBot: '#9a3412',
-            photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Airbus_A380-841_Lufthansa_D-AIMA_MUC_2010-06-02.jpg/800px-Airbus_A380-841_Lufthansa_D-AIMA_MUC_2010-06-02.jpg'
-          }
+          { airline: 'EMIRATES', reg: 'A6-EEU', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#16a34a', titleColor: '#b45309', nacelle: '#f1f5f9', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg/800px-A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg' },
+          { airline: 'LUFTHANSA', reg: 'D-AIMA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#f59e0b', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#1e1b4b', skyBot: '#9a3412', photoUrl: '' }
         ],
-        rangeNm: 8000,
-        cruiseMach: 'M 0.85',
-        cruiseKts: 488,
-        vmoMmo: '340 kts / M 0.89',
-        ceilingFt: '43,000 ft',
-        pax: 545,
-        mtowKg: 575000,
-        mtowLbs: 1267658,
-        mlwKg: 394000,
-        mlwLbs: 868621,
-        mzfwKg: 369000,
-        maxFuelKg: 253983,
+        rangeNm: 8000, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '340 kts / M 0.89', ceilingFt: '43,000 ft', pax: 545,
+        mtowKg: 575000, mtowLbs: 1267658, mlwKg: 394000, mlwLbs: 868621, mzfwKg: 369000, maxFuelKg: 253983,
         dimensions: { wingspan: '79.75 m (261 ft)', length: '72.72 m (238 ft)', height: '24.09 m (79 ft)' },
         runway: { takeoff: '3,000 m (9,843 ft)', landing: '2,050 m (6,726 ft)', vref: '136 – 143 kts', crosswind: '35 kts', maxTire: '204 kts' },
         gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '250 kts / M 0.55' },
@@ -1114,6 +1091,10 @@
         manufacturer: 'Boeing',
         icao: 'B748',
         wikiQuery: 'Boeing 747-8 Lufthansa Korean Air',
+        photos: ['https://i.ytimg.com/vi/lSuf-p0om8M/maxresdefault.jpg',
+                 'https://www.flightworx.aero/wp-content/uploads/2022/11/ba747mattcarter-copy.jpg',
+                 'https://images.prismic.io/igspace/811555e0-c335-4787-8abd-01de32aec710_747+1.jpg?auto=compress%2Cformat',
+                 'https://www.stef747.com/wp-content/uploads/2024/04/IMG_23152-1024x576.jpg'],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '4× GEnx-2B67',
@@ -1143,6 +1124,10 @@
         manufacturer: 'Boeing',
         icao: 'B77W',
         wikiQuery: 'Boeing 777-300ER airline takeoff',
+        photos: ['https://global.discourse-cdn.com/infiniteflight/optimized/4X/7/7/e/77ec8ecf3feaa4f28a174cda16bc0c5133b94b94_2_820x469.jpeg',
+                 'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2025/09/adobe-express-file-2025-09-19t224632-583.jpg?w=1600&h=900&fit=crop',
+                 'https://i.insider.com/5cc71d2cc0133529882cbd63?width=700',
+                 'https://www.shutterstock.com/editorial/image-editorial/M6T9Q72fNeDfcd5aNTc0MjU=/qatar-airways-boeing-777-300er-passenger-airplane-seen-550nw-14509384b.jpg'],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× GE90-115B',
@@ -1167,11 +1152,167 @@
         ifTip: 'Watch your pitch during takeoff rotation and flare—the 73.8m fuselage is prone to tailstrikes above 9.5° pitch on ground contact.'
       },
       {
+        id: 'b77f',
+        name: 'Boeing 777F Freighter',
+        manufacturer: 'Boeing',
+        icao: 'B77F',
+        wikiQuery: 'Boeing 777F FedEx Lufthansa Cargo',
+        photos: ['', '', '', ''],
+        category: 'Military',
+        wake: 'HEAVY (H)',
+        engines: '2× GE90-110B1',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
+        liveries: [
+          { airline: 'FEDEX EXPRESS', reg: 'N854FD', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#4c1d95', tailAccent: '#f97316', titleColor: '#4c1d95', nacelle: '#4c1d95', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
+          { airline: 'LUFTHANSA CARGO', reg: 'D-ALFA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#f59e0b', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 4970, cruiseMach: 'M 0.84', cruiseKts: 485, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 4,
+        mtowKg: 347815, mtowLbs: 766800, mlwKg: 260816, mlwLbs: 575000, mzfwKg: 248115, maxFuelKg: 145538,
+        dimensions: { wingspan: '64.80 m (212 ft)', length: '63.73 m (209 ft)', height: '18.60 m (61 ft)' },
+        runway: { takeoff: '2,980 m (9,777 ft)', landing: '1,900 m (6,234 ft)', vref: '146 – 154 kts', crosswind: '38 kts', maxTire: '204 kts' },
+        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
+        flaps: [
+          { setting: 'FLAPS 1', speed: '255 kts', phase: 'Initial Maneuver' },
+          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
+          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Heavy TO / Approach' },
+          { setting: 'FLAPS 20', speed: '200 kts', phase: 'Gear Down / App' },
+          { setting: 'FLAPS 25', speed: '190 kts', phase: 'Landing Option' },
+          { setting: 'FLAPS 30', speed: '180 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Built on the 777-200LR airframe with strengthened landing gear for 102-tonne cargo payloads—watch MLW on short-sector cargo hops.'
+      },
+      {
+        id: 'b77l',
+        name: 'Boeing 777-200LR',
+        manufacturer: 'Boeing',
+        icao: 'B77L',
+        wikiQuery: 'Boeing 777-200LR Air India Emirates',
+        photos: ['', '', '', ''],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '2× GE90-110B1',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
+        liveries: [
+          { airline: 'AIR INDIA', reg: 'VT-ALG', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#f59e0b', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
+          { airline: 'EMIRATES', reg: 'A6-EWA', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#16a34a', titleColor: '#b45309', nacelle: '#f1f5f9', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 8555, cruiseMach: 'M 0.84', cruiseKts: 485, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 317,
+        mtowKg: 347452, mtowLbs: 766000, mlwKg: 223168, mlwLbs: 492000, mzfwKg: 209106, maxFuelKg: 162000,
+        dimensions: { wingspan: '64.80 m (212 ft)', length: '63.73 m (209 ft)', height: '18.50 m (60 ft)' },
+        runway: { takeoff: '2,950 m (9,678 ft)', landing: '1,700 m (5,577 ft)', vref: '138 – 145 kts', crosswind: '38 kts', maxTire: '204 kts' },
+        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
+        flaps: [
+          { setting: 'FLAPS 1', speed: '255 kts', phase: 'Initial Maneuver' },
+          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
+          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Heavy TO / Approach' },
+          { setting: 'FLAPS 20', speed: '200 kts', phase: 'Gear Down / App' },
+          { setting: 'FLAPS 25', speed: '190 kts', phase: 'Landing Option' },
+          { setting: 'FLAPS 30', speed: '180 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'The Worldliner ultra-long-range twinjet—capable of 17+ hour nonstop routes like VOBL–KSFO and OTHH–NZAA.'
+      },
+      {
+        id: 'a35k',
+        name: 'Airbus A350-1000',
+        manufacturer: 'Airbus',
+        icao: 'A35K',
+        wikiQuery: 'Airbus A350-1000 Qatar Cathay British Airways',
+        photos: ['https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRQFMxQfVh4dM-Mk14wiDEW5uEwzD5cezg4o0MpHo78V9XNZjRxo1QC_fM&s=10',
+                 'https://www.aircraft.airbus.com/sites/default/files/styles/w640h480/public/2023-12/2019-08_a350-1000_aib_in-flight_0.jpg?itok=JrE218oF',
+                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Starlux_Airbus_A350-1000_B-58551_departing_Taoyuan_February_2026_0.jpg/1280px-Starlux_Airbus_A350-1000_B-58551_departing_Taoyuan_February_2026_0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/F-HMIB.jpg/1280px-F-HMIB.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+                ],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '2× Rolls-Royce Trent XWB-97',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.9 },
+        liveries: [
+          { airline: 'QATAR AIRWAYS', reg: 'A7-ANA', fuselage: '#e2e8f0', belly: '#cbd5e1', tailBg: '#7f1d1d', tailAccent: '#f8fafc', titleColor: '#7f1d1d', nacelle: '#7f1d1d', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
+          { airline: 'CATHAY PACIFIC', reg: 'B-LXA', fuselage: '#f8fafc', belly: '#065f46', tailBg: '#065f46', tailAccent: '#34d399', titleColor: '#065f46', nacelle: '#065f46', skyTop: '#1e1b4b', skyBot: '#b45309', photoUrl: '' }
+        ],
+        rangeNm: 8700, cruiseMach: 'M 0.85', cruiseKts: 490, vmoMmo: '340 kts / M 0.89', ceilingFt: '41,450 ft', pax: 366,
+        mtowKg: 319000, mtowLbs: 703275, mlwKg: 236000, mlwLbs: 520291, mzfwKg: 223000, maxFuelKg: 127000,
+        dimensions: { wingspan: '64.75 m (212 ft)', length: '73.79 m (242 ft)', height: '17.08 m (56 ft)' },
+        runway: { takeoff: '2,750 m (9,022 ft)', landing: '1,950 m (6,398 ft)', vref: '140 – 147 kts', crosswind: '35 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
+        flaps: [
+          { setting: 'CONF 1', speed: '255 kts', phase: 'Holding / Initial' },
+          { setting: 'CONF 1+F', speed: '225 kts', phase: 'Takeoff / Approach' },
+          { setting: 'CONF 2', speed: '212 kts', phase: 'Intermediate App' },
+          { setting: 'CONF 3', speed: '195 kts', phase: 'Takeoff / Landing' },
+          { setting: 'CONF FULL', speed: '186 kts', phase: 'Final Landing' }
+        ],
+        ifTip: 'Stretched flagship A350 with 6-wheel main landing gear bogies and 97,000 lbf Trent XWB-97 engines.'
+      },
+      {
+        id: 'b772',
+        name: 'Boeing 777-200ER',
+        manufacturer: 'Boeing',
+        icao: 'B772',
+        wikiQuery: 'Boeing 777-200ER British Airways United',
+        photos: ['', '', '', ''],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '2× Trent 895 / GE90-94B',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
+        liveries: [
+          { airline: 'BRITISH AIRWAYS', reg: 'G-VIIA', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
+          { airline: 'UNITED', reg: 'N794UA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 7065, cruiseMach: 'M 0.84', cruiseKts: 484, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 314,
+        mtowKg: 297550, mtowLbs: 656000, mlwKg: 213180, mlwLbs: 470000, mzfwKg: 199580, maxFuelKg: 137460,
+        dimensions: { wingspan: '60.93 m (199 ft)', length: '63.73 m (209 ft)', height: '18.51 m (60 ft)' },
+        runway: { takeoff: '2,850 m (9,350 ft)', landing: '1,650 m (5,413 ft)', vref: '136 – 143 kts', crosswind: '38 kts', maxTire: '204 kts' },
+        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
+        flaps: [
+          { setting: 'FLAPS 1', speed: '255 kts', phase: 'Initial Maneuver' },
+          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
+          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Heavy TO / Approach' },
+          { setting: 'FLAPS 20', speed: '200 kts', phase: 'Gear Down / App' },
+          { setting: 'FLAPS 25', speed: '190 kts', phase: 'Landing Option' },
+          { setting: 'FLAPS 30', speed: '180 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Classic transoceanic 777 variant—lighter and shorter than the 777-300ER, allowing agile operation into shorter runways.'
+      },
+      {
+        id: 'md11',
+        name: 'McDonnell Douglas MD-11',
+        manufacturer: 'McDonnell Douglas',
+        icao: 'MD11',
+        wikiQuery: 'McDonnell Douglas MD-11 KLM FedEx',
+        photos: ['', '', '', ''],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '3× GE CF6-80C2D1F / PW4460',
+        airframe: { body: 'widebody', engines: 3, tail: 'trijet', sweep: 35.0 },
+        liveries: [
+          { airline: 'FEDEX EXPRESS', reg: 'N584FE', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#4c1d95', tailAccent: '#f97316', titleColor: '#4c1d95', nacelle: '#4c1d95', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
+          { airline: 'KLM', reg: 'PH-KCD', fuselage: '#0284c7', belly: '#e2e8f0', tailBg: '#0369a1', tailAccent: '#ffffff', titleColor: '#ffffff', nacelle: '#f1f5f9', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 6725, cruiseMach: 'M 0.82', cruiseKts: 473, vmoMmo: '365 kts / M 0.87', ceilingFt: '43,000 ft', pax: 293,
+        mtowKg: 285990, mtowLbs: 630500, mlwKg: 222940, mlwLbs: 491500, mzfwKg: 204700, maxFuelKg: 117400,
+        dimensions: { wingspan: '51.97 m (170 ft)', length: '61.62 m (202 ft)', height: '17.60 m (57 ft)' },
+        runway: { takeoff: '3,110 m (10,203 ft)', landing: '2,130 m (6,988 ft)', vref: '148 – 156 kts', crosswind: '35 kts', maxTire: '215 kts' },
+        gearLimits: { vloExtend: '260 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.83' },
+        flaps: [
+          { setting: 'FLAPS 15', speed: '260 kts', phase: 'Standard Takeoff' },
+          { setting: 'FLAPS 28', speed: '220 kts', phase: 'Approach / Heavy TO' },
+          { setting: 'FLAPS 35', speed: '195 kts', phase: 'Standard Landing' },
+          { setting: 'FLAPS 50', speed: '175 kts', phase: 'Short Runway Ldg' }
+        ],
+        ifTip: 'Iconic tri-jet with a high approach speed (150+ kts) and smaller horizontal stabilizer. Keep power in until 10 ft and avoid bouncing!'
+      },
+      {
         id: 'a359',
         name: 'Airbus A350-900',
         manufacturer: 'Airbus',
         icao: 'A359',
         wikiQuery: 'Airbus A350-900 airline flight',
+        photos: ['https://images.unsplash.com/photo-1787258733188-cd2c506f68b1?q=80&w=1228&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
+                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/SWISS_A350_WANDERLUST_ZURICH_AIRPORT_ZRH.jpg/1280px-SWISS_A350_WANDERLUST_ZURICH_AIRPORT_ZRH.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Air_France_Airbus_A350-900_F-HUVJ_taxiing_at_Boston_July_2026.jpg/1280px-Air_France_Airbus_A350-900_F-HUVJ_taxiing_at_Boston_July_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Airbus_A350-941_F-WWCF_MSN002_ILA_Berlin_2016_18.jpg/1280px-Airbus_A350-941_F-WWCF_MSN002_ILA_Berlin_2016_18.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+                ],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× Rolls-Royce Trent XWB-84',
@@ -1195,11 +1336,77 @@
         ifTip: 'A350 in Infinite Flight has very clean aerodynamics—start decelerating early before glideslope intercept. Flare gently at 30 ft (+2.5° pitch) for butter landings.'
       },
       {
+        id: 'c17',
+        name: 'Boeing C-17 Globemaster III',
+        manufacturer: 'Boeing',
+        icao: 'C17',
+        wikiQuery: 'Boeing C-17 Globemaster III',
+        photos: ['', '', '', ''],
+        category: 'Military',
+        wake: 'HEAVY (H)',
+        engines: '4× Pratt & Whitney F117-PW-100',
+        airframe: { body: 'cargo', engines: 4, tail: 'ttail', sweep: 25.0 },
+        liveries: [
+          { airline: 'US AIR FORCE', reg: '07-7178', fuselage: '#64748b', belly: '#475569', tailBg: '#475569', tailAccent: '#1e293b', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
+          { airline: 'INDIAN AIR FORCE', reg: 'CB-8001', fuselage: '#64748b', belly: '#475569', tailBg: '#475569', tailAccent: '#f97316', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 2420, cruiseMach: 'M 0.76', cruiseKts: 450, vmoMmo: '350 kts / M 0.875', ceilingFt: '45,000 ft', pax: 102,
+        mtowKg: 265352, mtowLbs: 585000, mlwKg: 204117, mlwLbs: 450000, mzfwKg: 185000, maxFuelKg: 108862,
+        dimensions: { wingspan: '51.75 m (169 ft)', length: '53.00 m (174 ft)', height: '16.80 m (55 ft)' },
+        runway: { takeoff: '2,316 m (7,600 ft)', landing: '1,060 m (3,500 ft)', vref: '115 – 130 kts', crosswind: '40 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '250 kts', vloRetract: '250 kts', vleMax: '250 kts' },
+        flaps: [
+          { setting: 'FLAPS 1/4', speed: '230 kts', phase: 'Initial' },
+          { setting: 'FLAPS 1/2', speed: '205 kts', phase: 'Takeoff' },
+          { setting: 'FLAPS 3/4', speed: '185 kts', phase: 'Approach' },
+          { setting: 'FLAPS FULL', speed: '165 kts', phase: 'Tactical Short Ldg' }
+        ],
+        ifTip: 'Externally blown flaps allow tactical short-field landings in just 3,500 ft despite being a Heavy strategic transport!'
+      },
+      {
+        id: 'b78x',
+        name: 'Boeing 787-10 Dreamliner',
+        manufacturer: 'Boeing',
+        icao: 'B78X',
+        wikiQuery: 'Boeing 787-10 Singapore United Etihad',
+        photos: ['https://aerospaceglobalnews.com/wp-content/uploads/2025/10/AdobeStock_307457506_Editorial_Use_Only-scaled.jpeg',
+                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSKthi3iSakyvxcQlLNbrcYz3baTQKwOAQMD50Q--sRXi5Jg0McXOVeJrc&s=10',
+                 'https://assets.skiesmag.com/wp-content/uploads/2023/09/Air_Canada_Air_Canada_to_Acquire_18_Boeing_787_10_Dreamliner_Air.jpg',
+                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRVUTiGm-9RsxL9yYL-kALP4PFzIGxp4kJnlooF-cvAn6WOTxWH6FyySSID&s=10'
+                ],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '2× GEnx-1B76 / Trent 1000',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 32.2 },
+        liveries: [
+          { airline: 'SINGAPORE', reg: '9V-SCA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1e3a8a', tailAccent: '#f59e0b', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#2563eb', photoUrl: '' },
+          { airline: 'UNITED', reg: 'N12003', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#1e1b4b', skyBot: '#c2410c', photoUrl: '' }
+        ],
+        rangeNm: 6330, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '360 kts / M 0.90', ceilingFt: '41,100 ft', pax: 336,
+        mtowKg: 254011, mtowLbs: 560000, mlwKg: 201849, mlwLbs: 445000, mzfwKg: 192777, maxFuelKg: 101456,
+        dimensions: { wingspan: '60.12 m (197 ft)', length: '68.28 m (224 ft)', height: '17.02 m (55 ft)' },
+        runway: { takeoff: '2,800 m (9,186 ft)', landing: '1,750 m (5,741 ft)', vref: '139 – 146 kts', crosswind: '35 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
+        flaps: [
+          { setting: 'FLAPS 1', speed: '250 kts', phase: 'Initial Clean-up' },
+          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
+          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Takeoff / App' },
+          { setting: 'FLAPS 20', speed: '195 kts', phase: 'Gear Down' },
+          { setting: 'FLAPS 25', speed: '185 kts', phase: 'Landing Option' },
+          { setting: 'FLAPS 30', speed: '175 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Longest Dreamliner stretch—watch pitch attitude on flare to avoid tailstrike on the 68.3m fuselage.'
+      },
+      {
         id: 'b789',
         name: 'Boeing 787-9 Dreamliner',
         manufacturer: 'Boeing',
         icao: 'B789',
         wikiQuery: 'Boeing 787-9 Dreamliner airline',
+        photos: ['https://dmlib.airindia.com/adobe/assets/urn:aaid:aem:670bb28c-248f-437d-aed9-b7d82dc6edfb/as/Air-India-787-9.jpg',
+                 'https://images.vasystem.org/t_28_x437FDPxN6kz4pOOkBntX0FrM0s4gTDjzowDd0/rt:fill/w:1024/h:576/g:sm/el:1/aHR0cHM6Ly9pbWFnZXMtc3RvcmFnZS52YXN5c3RlbS5vcmcvc3RhcmFsbGlhbmNldmlydHVhbC85YS9jYS85YWNhMDBiN2E4YTNkYThiYzAxNjFiNTgxMTg2NDNiNGRkOWYzY2Uz',
+                 'https://images.vasystem.org/_j0VR8v8xE6HAahmkUOofJ3RqFJJH3FkDzcoPfvJm5E/rt:fill/g:sm/el:1/aHR0cHM6Ly9pbWFnZXMtc3RvcmFnZS52YXN5c3RlbS5vcmcvc3RhcmFsbGlhbmNldmlydHVhbC82Ni80OC82NjQ4NGM5OGNmMmJkYWY1NWIwYTI4MTg1NWVkOWQyN2MwZGE4Nzg2',
+                 'https://global.discourse-cdn.com/infiniteflight/optimized/4X/b/d/4/bd4f67c6e31ec0fa5dfdc4ebf804b88c1270b090_2_800x600.jpeg'],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× GEnx-1B / Trent 1000',
@@ -1224,11 +1431,235 @@
         ifTip: 'The 787-9 wing flexes dramatically in flight. Maintain Vref + 5 kts on final and hold nose attitude briefly after touchdown.'
       },
       {
+        id: 'a333',
+        name: 'Airbus A330-300',
+        manufacturer: 'Airbus',
+        icao: 'A333',
+        wikiQuery: 'Airbus A330-300 Cathay Lufthansa Delta',
+        photos: ['',
+                 '',
+                 '',
+                 ''],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '2× Rolls-Royce Trent 772B / CF6-80E1',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 30.0 },
+        liveries: [
+          { airline: 'CATHAY PACIFIC', reg: 'B-HLU', fuselage: '#f8fafc', belly: '#065f46', tailBg: '#065f46', tailAccent: '#34d399', titleColor: '#065f46', nacelle: '#065f46', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
+          { airline: 'LUFTHANSA', reg: 'D-AIKA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#1e1b4b', skyBot: '#b45309', photoUrl: '' }
+        ],
+        rangeNm: 6350, cruiseMach: 'M 0.82', cruiseKts: 470, vmoMmo: '330 kts / M 0.86', ceilingFt: '41,450 ft', pax: 300,
+        mtowKg: 242000, mtowLbs: 533519, mlwKg: 187000, mlwLbs: 412264, mzfwKg: 175000, maxFuelKg: 111270,
+        dimensions: { wingspan: '60.30 m (197 ft)', length: '63.66 m (208 ft)', height: '16.79 m (55 ft)' },
+        runway: { takeoff: '2,770 m (9,088 ft)', landing: '1,730 m (5,676 ft)', vref: '135 – 142 kts', crosswind: '33 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
+        flaps: [
+          { setting: 'CONF 1', speed: '240 kts', phase: 'Holding' },
+          { setting: 'CONF 1+F', speed: '215 kts', phase: 'Takeoff' },
+          { setting: 'CONF 2', speed: '196 kts', phase: 'Approach' },
+          { setting: 'CONF 3', speed: '186 kts', phase: 'Landing Alt' },
+          { setting: 'CONF FULL', speed: '180 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'High-capacity regional and transatlantic widebody with smooth Airbus FBW handling and characteristic tilted main bogies.'
+      },
+      {
+        id: 'a332',
+        name: 'Airbus A330-200',
+        manufacturer: 'Airbus',
+        icao: 'A332',
+        wikiQuery: 'Airbus A330-200 Air France Qantas KLM',
+        photos: ['', '', '', ''],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '2× Rolls-Royce Trent 772B / PW4170',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 30.0 },
+        liveries: [
+          { airline: 'AIR FRANCE', reg: 'F-GZCA', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#f8fafc', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
+          { airline: 'QANTAS', reg: 'VH-EBA', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#ffffff', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#1e1b4b', skyBot: '#b45309', photoUrl: '' }
+        ],
+        rangeNm: 7250, cruiseMach: 'M 0.82', cruiseKts: 470, vmoMmo: '330 kts / M 0.86', ceilingFt: '41,450 ft', pax: 246,
+        mtowKg: 242000, mtowLbs: 533519, mlwKg: 182000, mlwLbs: 401241, mzfwKg: 170000, maxFuelKg: 111270,
+        dimensions: { wingspan: '60.30 m (197 ft)', length: '58.82 m (193 ft)', height: '17.39 m (57 ft)' },
+        runway: { takeoff: '2,600 m (8,530 ft)', landing: '1,680 m (5,512 ft)', vref: '132 – 139 kts', crosswind: '33 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
+        flaps: [
+          { setting: 'CONF 1', speed: '240 kts', phase: 'Holding' },
+          { setting: 'CONF 1+F', speed: '215 kts', phase: 'Takeoff' },
+          { setting: 'CONF 2', speed: '196 kts', phase: 'Approach' },
+          { setting: 'CONF 3', speed: '186 kts', phase: 'Landing Alt' },
+          { setting: 'CONF FULL', speed: '180 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Shorter fuselage with a taller vertical stabilizer gives the A330-200 extra range and crisp directional stability.'
+      },
+      {
+        id: 'b788',
+        name: 'Boeing 787-8 Dreamliner',
+        manufacturer: 'Boeing',
+        icao: 'B788',
+        wikiQuery: 'Boeing 787-8 Air India ANA Qatar',
+        photos: ['https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBSXQpzrM23et17OR6zm_2EgsnwN-p5-bsGzFSzct-UXqe64OM_BqPhph7&s=10',
+                 'https://images.unsplash.com/photo-1733415998501-f54a9eb8433c?q=80&w=1332&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
+                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Air_India_Boeing_787-8_Dreamliner_%28VT-ANG%29_departs_London_Heathrow_Airport_2ndJuly2014_arp.jpg/1280px-Air_India_Boeing_787-8_Dreamliner_%28VT-ANG%29_departs_London_Heathrow_Airport_2ndJuly2014_arp.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail',
+                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ1wnlmfltebG0r-_NJVrP0BNM9bEcWFKoGaPd5hdWZRVOiTKJolrZPm4k&s=10'
+                ],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '2× GEnx-1B70 / Trent 1000',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 32.2 },
+        liveries: [
+          { airline: 'AIR INDIA', reg: 'VT-AND', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#f59e0b', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#0c274d', skyBot: '#2563eb', photoUrl: '' },
+          { airline: 'ANA', reg: 'JA801A', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1e3a8a', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#1e1b4b', skyBot: '#c2410c', photoUrl: '' }
+        ],
+        rangeNm: 7305, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '360 kts / M 0.90', ceilingFt: '43,100 ft', pax: 248,
+        mtowKg: 227930, mtowLbs: 502500, mlwKg: 172365, mlwLbs: 380000, mzfwKg: 161025, maxFuelKg: 101456,
+        dimensions: { wingspan: '60.12 m (197 ft)', length: '56.72 m (186 ft)', height: '16.92 m (55 ft)' },
+        runway: { takeoff: '2,500 m (8,202 ft)', landing: '1,600 m (5,249 ft)', vref: '132 – 139 kts', crosswind: '35 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
+        flaps: [
+          { setting: 'FLAPS 1', speed: '250 kts', phase: 'Initial Clean-up' },
+          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
+          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Takeoff / App' },
+          { setting: 'FLAPS 20', speed: '195 kts', phase: 'Gear Down' },
+          { setting: 'FLAPS 25', speed: '185 kts', phase: 'Landing Option' },
+          { setting: 'FLAPS 30', speed: '175 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Original Dreamliner variant operated heavily by Air India, ANA, and JAL—great short-field widebody performance.'
+      },
+      {
+        id: 'b763',
+        name: 'Boeing 767-300ER',
+        manufacturer: 'Boeing',
+        icao: 'B763',
+        wikiQuery: 'Boeing 767-300ER airline',
+        photos: ['', '', '', ''],
+        category: 'Widebody',
+        wake: 'HEAVY (H)',
+        engines: '2× PW4060 / CF6-80C2',
+        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.5 },
+        liveries: [
+          { airline: 'DELTA', reg: 'N1602', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
+          { airline: 'UNITED', reg: 'N641UA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 5980, cruiseMach: 'M 0.80', cruiseKts: 459, vmoMmo: '360 kts / M 0.86', ceilingFt: '43,100 ft', pax: 269,
+        mtowKg: 186880, mtowLbs: 412000, mlwKg: 145150, mlwLbs: 320000, mzfwKg: 133810, maxFuelKg: 73635,
+        dimensions: { wingspan: '47.57 m (156 ft)', length: '54.94 m (180 ft)', height: '15.85 m (52 ft)' },
+        runway: { takeoff: '2,500 m (8,202 ft)', landing: '1,680 m (5,512 ft)', vref: '134 – 140 kts', crosswind: '35 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
+        flaps: [
+          { setting: 'FLAPS 1', speed: '250 kts', phase: 'Initial' },
+          { setting: 'FLAPS 5', speed: '230 kts', phase: 'Takeoff' },
+          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Heavy TO / App' },
+          { setting: 'FLAPS 20', speed: '200 kts', phase: 'Gear Down' },
+          { setting: 'FLAPS 25', speed: '185 kts', phase: 'Landing Alt' },
+          { setting: 'FLAPS 30', speed: '175 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Great for mid-sized transatlantic or busy event airports where bigger widebodies struggle for gate space.'
+      },
+      {
+        id: 'b752',
+        name: 'Boeing 757-200',
+        manufacturer: 'Boeing',
+        icao: 'B752',
+        wikiQuery: 'Boeing 757-200 airline',
+        photos: ['', '', '', ''],
+        category: 'Narrowbody',
+        wake: 'MEDIUM (M)',
+        engines: '2× Rolls-Royce RB211-535E4',
+        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
+        liveries: [
+          { airline: 'ICELANDAIR', reg: 'TF-FIU', fuselage: '#1e3a8a', belly: '#f8fafc', tailBg: '#1e3a8a', tailAccent: '#f59e0b', titleColor: '#ffffff', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
+          { airline: 'DELTA', reg: 'N6716C', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#1e1b4b', skyBot: '#7c2d12', photoUrl: '' }
+        ],
+        rangeNm: 3915, cruiseMach: 'M 0.80', cruiseKts: 460, vmoMmo: '350 kts / M 0.86', ceilingFt: '42,000 ft', pax: 200,
+        mtowKg: 115660, mtowLbs: 255000, mlwKg: 95250, mlwLbs: 210000, mzfwKg: 84370, maxFuelKg: 34250,
+        dimensions: { wingspan: '38.05 m (124 ft)', length: '47.32 m (155 ft)', height: '13.56 m (44 ft)' },
+        runway: { takeoff: '1,980 m (6,496 ft)', landing: '1,550 m (5,085 ft)', vref: '131 – 137 kts', crosswind: '35 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
+        flaps: [
+          { setting: 'FLAPS 1', speed: '250 kts', phase: 'Initial' },
+          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
+          { setting: 'FLAPS 15', speed: '210 kts', phase: 'Short Field TO' },
+          { setting: 'FLAPS 20', speed: '195 kts', phase: 'Approach / Gear' },
+          { setting: 'FLAPS 25', speed: '180 kts', phase: 'Landing Option' },
+          { setting: 'FLAPS 30', speed: '162 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Known as the "Flying Pencil" with rocket-like climb performance—ideal for high-altitude or short runways like Toncontín (MHTG).'
+      },
+      {
+        id: 'a21n',
+        name: 'Airbus A321neo',
+        manufacturer: 'Airbus',
+        icao: 'A21N',
+        wikiQuery: 'Airbus A321neo airline',
+        photos: ['https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRpZGeHAPctVXr5TMicj1PnQEl4qj8pUdbBZC9J26GdS5WusHgHt51JF9m1&s=10',
+                 'https://upload.wikimedia.org/wikipedia/commons/e/e9/HA-LVA%40PEK_%2820200403093313%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
+                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSg6j8y0PRARUpvMZ6mHpt92lxF1kimSEae103GXOt6_DKhb26nGvPHwH8&s=10',
+                 'https://www.aircraft.airbus.com/sites/default/files/styles/w780h520/public/2024-07/product_a321lr_in_flight.jpg?itok=DMKxp9Dk'
+                ],
+        category: 'Narrowbody',
+        wake: 'MEDIUM (M)',
+        engines: '2× CFM LEAP-1A / PW1133G',
+        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
+        liveries: [
+          { airline: 'WIZZ AIR', reg: 'HA-LVA', fuselage: '#f8fafc', belly: '#7e22ce', tailBg: '#db2777', tailAccent: '#7e22ce', titleColor: '#db2777', nacelle: '#db2777', skyTop: '#0c274d', skyBot: '#2563eb', photoUrl: '' },
+          { airline: 'LUFTHANSA', reg: 'D-AIEA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 4000, cruiseMach: 'M 0.78', cruiseKts: 450, vmoMmo: '350 kts / M 0.82', ceilingFt: '39,800 ft', pax: 220,
+        mtowKg: 97000, mtowLbs: 213848, mlwKg: 79200, mlwLbs: 174606, mzfwKg: 75600, maxFuelKg: 26300,
+        dimensions: { wingspan: '35.80 m (117 ft)', length: '44.51 m (146 ft)', height: '11.76 m (38 ft)' },
+        runway: { takeoff: '2,180 m (7,152 ft)', landing: '1,580 m (5,184 ft)', vref: '134 – 141 kts', crosswind: '33 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
+        flaps: [
+          { setting: 'CONF 1', speed: '238 kts', phase: 'Holding' },
+          { setting: 'CONF 1+F', speed: '225 kts', phase: 'Takeoff' },
+          { setting: 'CONF 2', speed: '215 kts', phase: 'Approach' },
+          { setting: 'CONF 3', speed: '195 kts', phase: 'Landing Alt' },
+          { setting: 'CONF FULL', speed: '190 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Stretched fuselage means lower tail clearance than the A320. Rotate smoothly at 2.5°/sec and avoid exceeding 7.5° pitch on touchdown.'
+      },
+      {
+        id: 'b38m',
+        name: 'Boeing 737-8 MAX',
+        manufacturer: 'Boeing',
+        icao: 'B38M',
+        wikiQuery: 'Boeing 737 MAX 8 United Southwest flydubai',
+        photos: ['https://airlinegeeks.com/wp-content/uploads/2018/02/MAL_ngf18-3154.jpg',
+                 'https://upload.wikimedia.org/wikipedia/commons/3/32/Alaska_737_Max_9.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
+                 'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2024/07/sf_n8832h-jak-s-737-max-8-ride-at-sea-16x9_jak.jpg?w=1600&h=900&fit=crop',
+                 'https://pbs.twimg.com/media/FH_E0kBVgAItoLh?format=jpg&name=large'
+                ],
+        category: 'Narrowbody',
+        wake: 'MEDIUM (M)',
+        engines: '2× CFM International LEAP-1B',
+        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
+        liveries: [
+          { airline: 'UNITED', reg: 'N27251', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#0c274d', skyBot: '#0284c7', photoUrl: '' },
+          { airline: 'FLYDUBAI', reg: 'A6-MAX', fuselage: '#f8fafc', belly: '#0284c7', tailBg: '#0284c7', tailAccent: '#f97316', titleColor: '#0284c7', nacelle: '#0284c7', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 3550, cruiseMach: 'M 0.79', cruiseKts: 453, vmoMmo: '340 kts / M 0.82', ceilingFt: '41,000 ft', pax: 178,
+        mtowKg: 82191, mtowLbs: 181200, mlwKg: 69309, mlwLbs: 152800, mzfwKg: 65952, maxFuelKg: 20730,
+        dimensions: { wingspan: '35.92 m (117 ft)', length: '39.52 m (129 ft)', height: '12.30 m (40 ft)' },
+        runway: { takeoff: '2,150 m (7,054 ft)', landing: '1,550 m (5,085 ft)', vref: '134 – 140 kts', crosswind: '33 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '270 kts', vloRetract: '235 kts', vleMax: '320 kts / M 0.82' },
+        flaps: [
+          { setting: 'FLAPS 1', speed: '250 kts', phase: 'Initial' },
+          { setting: 'FLAPS 5', speed: '250 kts', phase: 'Standard Takeoff' },
+          { setting: 'FLAPS 10', speed: '210 kts', phase: 'Approach' },
+          { setting: 'FLAPS 15', speed: '200 kts', phase: 'Short Field TO' },
+          { setting: 'FLAPS 25', speed: '190 kts', phase: 'Gear Down' },
+          { setting: 'FLAPS 30', speed: '175 kts', phase: 'Standard Landing' },
+          { setting: 'FLAPS 40', speed: '162 kts', phase: 'Short Runway Ldg' }
+        ],
+        ifTip: 'Split-tip AT winglets and large LEAP-1B nacelles give 3,550 nm range—capable of transatlantic narrowbody crossings.'
+      },
+      {
         id: 'b738',
         name: 'Boeing 737-800',
         manufacturer: 'Boeing',
         icao: 'B738',
         wikiQuery: 'Boeing 737-800 airline landing',
+        photos: ['', '', '', ''],
         category: 'Narrowbody',
         wake: 'MEDIUM (M)',
         engines: '2× CFM56-7B26',
@@ -1254,11 +1685,45 @@
         ifTip: 'The 737-800 is slippery on descent—use speedbrakes if high on profile, and fly approach at Vref + 5 kts with Flaps 30.'
       },
       {
+        id: 'a20n',
+        name: 'Airbus A320neo',
+        manufacturer: 'Airbus',
+        icao: 'A20N',
+        wikiQuery: 'Airbus A320neo IndiGo Lufthansa British Airways',
+        photos: ['https://etimg.etb2bimg.com/photo/125010255.cms?mod=96182',
+                 'https://www.flightradar24.com/blog/wp-content/uploads/2025/10/A320neo_F-WNEO-768x520.jpg',
+                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTu1Gl3skADBSScQ0XNMPOuMGr3lz404QCZHemSzr4_8K9Jq7gwgTzfgtg&s=10',
+                 'https://www.aerotime.aero/images/2025/06/Avianca-Airbus-A320neo-N902AV-e1760623412445.jpg'
+                ],
+        category: 'Narrowbody',
+        wake: 'MEDIUM (M)',
+        engines: '2× CFM LEAP-1A26 / PW1127G',
+        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
+        liveries: [
+          { airline: 'INDIGO', reg: 'VT-IJA', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
+          { airline: 'LUFTHANSA', reg: 'D-AINA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#1e1b4b', skyBot: '#7c2d12', photoUrl: '' }
+        ],
+        rangeNm: 3400, cruiseMach: 'M 0.78', cruiseKts: 450, vmoMmo: '350 kts / M 0.82', ceilingFt: '39,800 ft', pax: 186,
+        mtowKg: 79000, mtowLbs: 174165, mlwKg: 67400, mlwLbs: 148592, mzfwKg: 64300, maxFuelKg: 21000,
+        dimensions: { wingspan: '35.80 m (117 ft)', length: '37.57 m (123 ft)', height: '11.76 m (38 ft)' },
+        runway: { takeoff: '1,950 m (6,398 ft)', landing: '1,420 m (4,659 ft)', vref: '130 – 136 kts', crosswind: '33 kts', maxTire: '195 kts' },
+        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
+        flaps: [
+          { setting: 'CONF 1', speed: '230 kts', phase: 'Holding' },
+          { setting: 'CONF 1+F', speed: '215 kts', phase: 'Takeoff' },
+          { setting: 'CONF 2', speed: '200 kts', phase: 'Approach' },
+          { setting: 'CONF 3', speed: '185 kts', phase: 'Landing Alt' },
+          { setting: 'CONF FULL', speed: '177 kts', phase: 'Full Landing' }
+        ],
+        ifTip: 'Sharklet-equipped A320neo with high-bypass turbofans—climbs rapidly to FL370 even at high payload.'
+      },
+      {
         id: 'a320',
         name: 'Airbus A320-200',
         manufacturer: 'Airbus',
         icao: 'A320',
         wikiQuery: 'Airbus A320-200 airline takeoff',
+        photos: ['', '', '', ''],
         category: 'Narrowbody',
         wake: 'MEDIUM (M)',
         engines: '2× CFM56-5B4 / IAE V2527',
@@ -1282,148 +1747,12 @@
         ifTip: 'The ultimate short-to-medium haul workhorse in Infinite Flight. Super responsive roll rate and forgiving landing characteristics.'
       },
       {
-        id: 'a21n',
-        name: 'Airbus A321neo',
-        manufacturer: 'Airbus',
-        icao: 'A21N',
-        wikiQuery: 'Airbus A321neo airline',
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× CFM LEAP-1A / PW1133G',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'WIZZ AIR', reg: 'HA-LVA', fuselage: '#f8fafc', belly: '#7e22ce', tailBg: '#db2777', tailAccent: '#7e22ce', titleColor: '#db2777', nacelle: '#db2777', skyTop: '#0c274d', skyBot: '#2563eb', photoUrl: '' },
-          { airline: 'LUFTHANSA', reg: 'D-AIEA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 4000, cruiseMach: 'M 0.78', cruiseKts: 450, vmoMmo: '350 kts / M 0.82', ceilingFt: '39,800 ft', pax: 220,
-        mtowKg: 97000, mtowLbs: 213848, mlwKg: 79200, mlwLbs: 174606, mzfwKg: 75600, maxFuelKg: 26300,
-        dimensions: { wingspan: '35.80 m (117 ft)', length: '44.51 m (146 ft)', height: '11.76 m (38 ft)' },
-        runway: { takeoff: '2,180 m (7,152 ft)', landing: '1,580 m (5,184 ft)', vref: '134 – 141 kts', crosswind: '33 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
-        flaps: [
-          { setting: 'CONF 1', speed: '238 kts', phase: 'Holding' },
-          { setting: 'CONF 1+F', speed: '225 kts', phase: 'Takeoff' },
-          { setting: 'CONF 2', speed: '215 kts', phase: 'Approach' },
-          { setting: 'CONF 3', speed: '195 kts', phase: 'Landing Alt' },
-          { setting: 'CONF FULL', speed: '190 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Stretched fuselage means lower tail clearance than the A320. Rotate smoothly at 2.5°/sec and avoid exceeding 7.5° pitch on touchdown.'
-      },
-      {
-        id: 'b752',
-        name: 'Boeing 757-200',
-        manufacturer: 'Boeing',
-        icao: 'B752',
-        wikiQuery: 'Boeing 757-200 airline',
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× Rolls-Royce RB211-535E4',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'ICELANDAIR', reg: 'TF-FIU', fuselage: '#1e3a8a', belly: '#f8fafc', tailBg: '#1e3a8a', tailAccent: '#f59e0b', titleColor: '#ffffff', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
-          { airline: 'DELTA', reg: 'N6716C', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#1e1b4b', skyBot: '#7c2d12', photoUrl: '' }
-        ],
-        rangeNm: 3915, cruiseMach: 'M 0.80', cruiseKts: 460, vmoMmo: '350 kts / M 0.86', ceilingFt: '42,000 ft', pax: 200,
-        mtowKg: 115660, mtowLbs: 255000, mlwKg: 95250, mlwLbs: 210000, mzfwKg: 84370, maxFuelKg: 34250,
-        dimensions: { wingspan: '38.05 m (124 ft)', length: '47.32 m (155 ft)', height: '13.56 m (44 ft)' },
-        runway: { takeoff: '1,980 m (6,496 ft)', landing: '1,550 m (5,085 ft)', vref: '131 – 137 kts', crosswind: '35 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
-        flaps: [
-          { setting: 'FLAPS 1', speed: '250 kts', phase: 'Initial' },
-          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
-          { setting: 'FLAPS 15', speed: '210 kts', phase: 'Short Field TO' },
-          { setting: 'FLAPS 20', speed: '195 kts', phase: 'Approach / Gear' },
-          { setting: 'FLAPS 25', speed: '180 kts', phase: 'Landing Option' },
-          { setting: 'FLAPS 30', speed: '162 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Known as the "Flying Pencil" with rocket-like climb performance—ideal for high-altitude or short runways like Toncontín (MHTG).'
-      },
-      {
-        id: 'b763',
-        name: 'Boeing 767-300ER',
-        manufacturer: 'Boeing',
-        icao: 'B763',
-        wikiQuery: 'Boeing 767-300ER airline',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× PW4060 / CF6-80C2',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.5 },
-        liveries: [
-          { airline: 'DELTA', reg: 'N1602', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
-          { airline: 'UNITED', reg: 'N641UA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 5980, cruiseMach: 'M 0.80', cruiseKts: 459, vmoMmo: '360 kts / M 0.86', ceilingFt: '43,100 ft', pax: 269,
-        mtowKg: 186880, mtowLbs: 412000, mlwKg: 145150, mlwLbs: 320000, mzfwKg: 133810, maxFuelKg: 73635,
-        dimensions: { wingspan: '47.57 m (156 ft)', length: '54.94 m (180 ft)', height: '15.85 m (52 ft)' },
-        runway: { takeoff: '2,500 m (8,202 ft)', landing: '1,680 m (5,512 ft)', vref: '134 – 140 kts', crosswind: '35 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
-        flaps: [
-          { setting: 'FLAPS 1', speed: '250 kts', phase: 'Initial' },
-          { setting: 'FLAPS 5', speed: '230 kts', phase: 'Takeoff' },
-          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Heavy TO / App' },
-          { setting: 'FLAPS 20', speed: '200 kts', phase: 'Gear Down' },
-          { setting: 'FLAPS 25', speed: '185 kts', phase: 'Landing Alt' },
-          { setting: 'FLAPS 30', speed: '175 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Great for mid-sized transatlantic or busy event airports where bigger widebodies struggle for gate space.'
-      },
-      {
-        id: 'md11',
-        name: 'McDonnell Douglas MD-11',
-        manufacturer: 'McDonnell Douglas',
-        icao: 'MD11',
-        wikiQuery: 'MD-11 FedEx KLM Lufthansa',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '3× GE CF6-80C2D1F / PW4460',
-        airframe: { body: 'widebody', engines: 3, tail: 'trijet', sweep: 35.0 },
-        liveries: [
-          {
-            airline: 'FEDEX EXPRESS',
-            reg: 'N584FE',
-            fuselage: '#f8fafc',
-            belly: '#e2e8f0',
-            tailBg: '#4c1d95',
-            tailAccent: '#f97316',
-            titleColor: '#4c1d95',
-            nacelle: '#4c1d95',
-            skyTop: '#0c274d',
-            skyBot: '#1d4ed8',
-            photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/FedEx_Express_McDonnell_Douglas_MD-11F_N584FE.jpg/800px-FedEx_Express_McDonnell_Douglas_MD-11F_N584FE.jpg'
-          },
-          {
-            airline: 'KLM',
-            reg: 'PH-KCD',
-            fuselage: '#0284c7',
-            belly: '#e2e8f0',
-            tailBg: '#0369a1',
-            tailAccent: '#ffffff',
-            titleColor: '#ffffff',
-            nacelle: '#f1f5f9',
-            skyTop: '#172554',
-            skyBot: '#9a3412',
-            photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/KLM_McDonnell_Douglas_MD-11_PH-KCD.jpg/800px-KLM_McDonnell_Douglas_MD-11_PH-KCD.jpg'
-          }
-        ],
-        rangeNm: 6725, cruiseMach: 'M 0.82', cruiseKts: 473, vmoMmo: '365 kts / M 0.87', ceilingFt: '43,000 ft', pax: 293,
-        mtowKg: 285990, mtowLbs: 630500, mlwKg: 222940, mlwLbs: 491500, mzfwKg: 204700, maxFuelKg: 117400,
-        dimensions: { wingspan: '51.97 m (170 ft)', length: '61.62 m (202 ft)', height: '17.60 m (57 ft)' },
-        runway: { takeoff: '3,110 m (10,203 ft)', landing: '2,130 m (6,988 ft)', vref: '148 – 156 kts', crosswind: '35 kts', maxTire: '215 kts' },
-        gearLimits: { vloExtend: '260 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.83' },
-        flaps: [
-          { setting: 'FLAPS 15', speed: '260 kts', phase: 'Standard Takeoff' },
-          { setting: 'FLAPS 28', speed: '220 kts', phase: 'Approach / Heavy TO' },
-          { setting: 'FLAPS 35', speed: '195 kts', phase: 'Standard Landing' },
-          { setting: 'FLAPS 50', speed: '175 kts', phase: 'Short Runway Ldg' }
-        ],
-        ifTip: 'Iconic tri-jet with a high approach speed (150+ kts) and smaller horizontal stabilizer. Keep power in until 10 ft and avoid bouncing!'
-      },
-      {
         id: 'e190',
         name: 'Embraer E190',
         manufacturer: 'Embraer',
         icao: 'E190',
         wikiQuery: 'Embraer E190 airline',
+        photos: ['', '', '', ''],
         category: 'Regional',
         wake: 'MEDIUM (M)',
         engines: '2× GE CF34-10E',
@@ -1453,6 +1782,7 @@
         manufacturer: 'Bombardier',
         icao: 'CRJ9',
         wikiQuery: 'Bombardier CRJ900 airline',
+        photos: ['', '', '', ''],
         category: 'Regional',
         wake: 'MEDIUM (M)',
         engines: '2× GE CF34-8C5',
@@ -1475,11 +1805,66 @@
         ifTip: 'Rear-mounted engines and T-tail create a pitch-down tendency when thrust is reduced—keep slight power in until just before touchdown.'
       },
       {
+        id: 'f22',
+        name: 'Lockheed Martin F-22 Raptor',
+        manufacturer: 'Lockheed Martin',
+        icao: 'F22',
+        wikiQuery: 'Lockheed Martin F-22 Raptor',
+        photos: ['', '', '', ''],
+        category: 'Military',
+        wake: 'MEDIUM (M)',
+        engines: '2× Pratt & Whitney F119-PW-100',
+        airframe: { body: 'fighter', engines: 2, tail: 'twin', sweep: 42.0 },
+        liveries: [
+          { airline: 'USAF RAPTOR', reg: '05-4095', fuselage: '#475569', belly: '#334155', tailBg: '#334155', tailAccent: '#38bdf8', titleColor: '#f8fafc', nacelle: '#334155', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/F-22_Raptor_edit1_%28cropped%29.jpg/800px-F-22_Raptor_edit1_%28cropped%29.jpg' },
+          { airline: 'DEMO TEAM', reg: '09-4188', fuselage: '#334155', belly: '#1e293b', tailBg: '#1e293b', tailAccent: '#f59e0b', titleColor: '#f8fafc', nacelle: '#1e293b', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 1600, cruiseMach: 'M 1.82', cruiseKts: 1300, vmoMmo: '800 kts / M 2.25', ceilingFt: '65,000 ft', pax: 1,
+        mtowKg: 38000, mtowLbs: 83500, mlwKg: 27215, mlwLbs: 60000, mzfwKg: 21000, maxFuelKg: 8200,
+        dimensions: { wingspan: '13.56 m (44 ft)', length: '18.92 m (62 ft)', height: '5.08 m (16 ft)' },
+        runway: { takeoff: '450 m (1,476 ft)', landing: '760 m (2,493 ft)', vref: '135 – 145 kts', crosswind: '30 kts', maxTire: '215 kts' },
+        gearLimits: { vloExtend: '250 kts', vloRetract: '250 kts', vleMax: '250 kts' },
+        flaps: [
+          { setting: 'AUTO', speed: 'Mach 2.25', phase: 'Supercruise / Combat' },
+          { setting: 'TAKEOFF', speed: '250 kts', phase: 'Short Field TO' },
+          { setting: 'LANDING', speed: '250 kts', phase: 'Approach / Landing' }
+        ],
+        ifTip: 'Capable of Mach 1.8+ supercruise without afterburners! Use thrust vectoring agility for canyon runs and airshow maneuvers.'
+      },
+      {
+        id: 'f18',
+        name: 'Boeing F/A-18E Super Hornet',
+        manufacturer: 'Boeing',
+        icao: 'F18',
+        wikiQuery: 'F/A-18E Super Hornet fighter jet',
+        photos: ['', '', '', ''],
+        category: 'Military',
+        wake: 'MEDIUM (M)',
+        engines: '2× General Electric F414-GE-400',
+        airframe: { body: 'fighter', engines: 2, tail: 'twin', sweep: 20.0 },
+        liveries: [
+          { airline: 'US NAVY VFA', reg: '166610', fuselage: '#64748b', belly: '#475569', tailBg: '#334155', tailAccent: '#f59e0b', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
+          { airline: 'BLUE ANGELS', reg: 'ANGELS 1', fuselage: '#1e3a8a', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#facc15', titleColor: '#facc15', nacelle: '#1e3a8a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+        ],
+        rangeNm: 1275, cruiseMach: 'M 1.60', cruiseKts: 1030, vmoMmo: '750 kts / M 1.80', ceilingFt: '50,000 ft', pax: 1,
+        mtowKg: 29937, mtowLbs: 66000, mlwKg: 19958, mlwLbs: 44000, mzfwKg: 15000, maxFuelKg: 6780,
+        dimensions: { wingspan: '13.62 m (44 ft)', length: '18.31 m (60 ft)', height: '4.88 m (16 ft)' },
+        runway: { takeoff: '430 m (1,410 ft)', landing: '700 m (2,296 ft)', vref: '130 – 140 kts', crosswind: '35 kts', maxTire: '210 kts' },
+        gearLimits: { vloExtend: '250 kts', vloRetract: '250 kts', vleMax: '250 kts' },
+        flaps: [
+          { setting: 'AUTO', speed: 'Mach 1.80', phase: 'Cruise / Maneuver' },
+          { setting: 'HALF', speed: '250 kts', phase: 'Takeoff / Carrier Cat' },
+          { setting: 'FULL', speed: '250 kts', phase: 'Carrier / Field Ldg' }
+        ],
+        ifTip: 'Built for aircraft carrier ops! Practice carrier landings on USS Nimitz or USS Gerald R. Ford in IF using AoA ~8.1° and Flaps FULL.'
+      },
+      {
         id: 'dh8d',
         name: 'Dash 8 Q400',
         manufacturer: 'De Havilland',
         icao: 'DH8D',
         wikiQuery: 'Bombardier Dash 8 Q400 airline',
+        photos: ['', '', '', ''],
         category: 'Turboprop & GA',
         wake: 'MEDIUM (M)',
         engines: '2× Pratt & Whitney PW150A',
@@ -1507,6 +1892,7 @@
         manufacturer: 'ATR',
         icao: 'AT76',
         wikiQuery: 'ATR 72-600 airline',
+        photos: ['', '', '', ''],
         category: 'Turboprop & GA',
         wake: 'MEDIUM (M)',
         engines: '2× Pratt & Whitney PW127M',
@@ -1527,37 +1913,12 @@
         ifTip: 'Ultra-efficient regional island hopper (St. Maarten, Lukla nearby strips, Indian regional routes). Approach at 110 kts with Flaps 30.'
       },
       {
-        id: 'c172',
-        name: 'Cessna 172 Skyhawk',
-        manufacturer: 'Cessna',
-        icao: 'C172',
-        wikiQuery: 'Cessna 172 Skyhawk aircraft',
-        category: 'Turboprop & GA',
-        wake: 'LIGHT (L)',
-        engines: '1× Lycoming IO-360-L2A (180 hp)',
-        airframe: { body: 'prop', engines: 1, tail: 'standard', sweep: 0 },
-        liveries: [
-          { airline: 'SKYHAWK SP', reg: 'N172SP', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#dc2626', tailAccent: '#1e3a8a', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'FLIGHT SCHOOL', reg: 'G-BHFI', fuselage: '#f8fafc', belly: '#047857', tailBg: '#047857', tailAccent: '#f59e0b', titleColor: '#047857', nacelle: '#047857', skyTop: '#1e1b4b', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 640, cruiseMach: '124 kts', cruiseKts: 124, vmoMmo: '163 kts (VNE)', ceilingFt: '14,000 ft', pax: 4,
-        mtowKg: 1157, mtowLbs: 2550, mlwKg: 1157, mlwLbs: 2550, mzfwKg: 1050, maxFuelKg: 152,
-        dimensions: { wingspan: '11.00 m (36 ft)', length: '8.28 m (27 ft)', height: '2.72 m (8 ft)' },
-        runway: { takeoff: '497 m (1,630 ft)', landing: '407 m (1,335 ft)', vref: '60 – 65 kts', crosswind: '15 kts', maxTire: '163 kts' },
-        gearLimits: { vloExtend: 'Fixed Gear', vloRetract: 'Fixed Gear', vleMax: '163 kts (VNE)' },
-        flaps: [
-          { setting: 'FLAPS 10°', speed: '110 kts', phase: 'Soft/Short TO' },
-          { setting: 'FLAPS 20°', speed: '85 kts', phase: 'Approach' },
-          { setting: 'FLAPS 30°', speed: '85 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Best aircraft for VFR mountain sightseeing, bush strips, and practicing pattern work (65 kts on final, rotate at 55 kts).'
-      },
-      {
         id: 'tbm9',
         name: 'Daher TBM 930',
         manufacturer: 'Daher',
         icao: 'TBM9',
         wikiQuery: 'Daher TBM 930 aircraft',
+        photos: ['', '', '', ''],
         category: 'Turboprop & GA',
         wake: 'LIGHT (L)',
         engines: '1× Pratt & Whitney PT6A-66D',
@@ -1578,462 +1939,101 @@
         ifTip: 'The Ferrari of single-engine turboprops—cruises at 330 kts at FL310 yet lands on short 2,500 ft alpine strips like Courchevel or St. Barts!'
       },
       {
-        id: 'c17',
-        name: 'Boeing C-17 Globemaster III',
-        manufacturer: 'Boeing',
-        icao: 'C17',
-        wikiQuery: 'Boeing C-17 Globemaster III',
-        category: 'Military',
-        wake: 'HEAVY (H)',
-        engines: '4× Pratt & Whitney F117-PW-100',
-        airframe: { body: 'cargo', engines: 4, tail: 'ttail', sweep: 25.0 },
+        id: 'c172',
+        name: 'Cessna 172 Skyhawk',
+        manufacturer: 'Cessna',
+        icao: 'C172',
+        wikiQuery: 'Cessna 172 Skyhawk aircraft',
+        photos: ['', '', '', ''],
+        category: 'Turboprop & GA',
+        wake: 'LIGHT (L)',
+        engines: '1× Lycoming IO-360-L2A (180 hp)',
+        airframe: { body: 'prop', engines: 1, tail: 'standard', sweep: 0 },
         liveries: [
-          { airline: 'US AIR FORCE', reg: '07-7178', fuselage: '#64748b', belly: '#475569', tailBg: '#475569', tailAccent: '#1e293b', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
-          { airline: 'INDIAN AIR FORCE', reg: 'CB-8001', fuselage: '#64748b', belly: '#475569', tailBg: '#475569', tailAccent: '#f97316', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
+          { airline: 'SKYHAWK SP', reg: 'N172SP', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#dc2626', tailAccent: '#1e3a8a', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#0284c7', photoUrl: '' },
+          { airline: 'FLIGHT SCHOOL', reg: 'G-BHFI', fuselage: '#f8fafc', belly: '#047857', tailBg: '#047857', tailAccent: '#f59e0b', titleColor: '#047857', nacelle: '#047857', skyTop: '#1e1b4b', skyBot: '#9a3412', photoUrl: '' }
         ],
-        rangeNm: 2420, cruiseMach: 'M 0.76', cruiseKts: 450, vmoMmo: '350 kts / M 0.875', ceilingFt: '45,000 ft', pax: 102,
-        mtowKg: 265352, mtowLbs: 585000, mlwKg: 204117, mlwLbs: 450000, mzfwKg: 185000, maxFuelKg: 108862,
-        dimensions: { wingspan: '51.75 m (169 ft)', length: '53.00 m (174 ft)', height: '16.80 m (55 ft)' },
-        runway: { takeoff: '2,316 m (7,600 ft)', landing: '1,060 m (3,500 ft)', vref: '115 – 130 kts', crosswind: '40 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '250 kts', vloRetract: '250 kts', vleMax: '250 kts' },
+        rangeNm: 640, cruiseMach: '124 kts', cruiseKts: 124, vmoMmo: '163 kts (VNE)', ceilingFt: '14,000 ft', pax: 4,
+        mtowKg: 1157, mtowLbs: 2550, mlwKg: 1157, mlwLbs: 2550, mzfwKg: 1050, maxFuelKg: 152,
+        dimensions: { wingspan: '11.00 m (36 ft)', length: '8.28 m (27 ft)', height: '2.72 m (8 ft)' },
+        runway: { takeoff: '497 m (1,630 ft)', landing: '407 m (1,335 ft)', vref: '60 – 65 kts', crosswind: '15 kts', maxTire: '163 kts' },
+        gearLimits: { vloExtend: 'Fixed Gear', vloRetract: 'Fixed Gear', vleMax: '163 kts (VNE)' },
         flaps: [
-          { setting: 'FLAPS 1/4', speed: '230 kts', phase: 'Initial' },
-          { setting: 'FLAPS 1/2', speed: '205 kts', phase: 'Takeoff' },
-          { setting: 'FLAPS 3/4', speed: '185 kts', phase: 'Approach' },
-          { setting: 'FLAPS FULL', speed: '165 kts', phase: 'Tactical Short Ldg' }
+          { setting: 'FLAPS 10°', speed: '110 kts', phase: 'Soft/Short TO' },
+          { setting: 'FLAPS 20°', speed: '85 kts', phase: 'Approach' },
+          { setting: 'FLAPS 30°', speed: '85 kts', phase: 'Full Landing' }
         ],
-        ifTip: 'Externally blown flaps allow tactical short-field landings in just 3,500 ft despite being a Heavy strategic transport!'
-      },
-      {
-        id: 'f18',
-        name: 'Boeing F/A-18E Super Hornet',
-        manufacturer: 'Boeing',
-        icao: 'F18',
-        wikiQuery: 'F/A-18E Super Hornet fighter jet',
-        category: 'Military',
-        wake: 'MEDIUM (M)',
-        engines: '2× General Electric F414-GE-400',
-        airframe: { body: 'fighter', engines: 2, tail: 'twin', sweep: 20.0 },
-        liveries: [
-          { airline: 'US NAVY VFA', reg: '166610', fuselage: '#64748b', belly: '#475569', tailBg: '#334155', tailAccent: '#f59e0b', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'BLUE ANGELS', reg: 'ANGELS 1', fuselage: '#1e3a8a', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#facc15', titleColor: '#facc15', nacelle: '#1e3a8a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 1275, cruiseMach: 'M 1.60', cruiseKts: 1030, vmoMmo: '750 kts / M 1.80', ceilingFt: '50,000 ft', pax: 1,
-        mtowKg: 29937, mtowLbs: 66000, mlwKg: 19958, mlwLbs: 44000, mzfwKg: 15000, maxFuelKg: 6780,
-        dimensions: { wingspan: '13.62 m (44 ft)', length: '18.31 m (60 ft)', height: '4.88 m (16 ft)' },
-        runway: { takeoff: '430 m (1,410 ft)', landing: '700 m (2,296 ft)', vref: '130 – 140 kts', crosswind: '35 kts', maxTire: '210 kts' },
-        gearLimits: { vloExtend: '250 kts', vloRetract: '250 kts', vleMax: '250 kts' },
-        flaps: [
-          { setting: 'AUTO', speed: 'Mach 1.80', phase: 'Cruise / Maneuver' },
-          { setting: 'HALF', speed: '250 kts', phase: 'Takeoff / Carrier Cat' },
-          { setting: 'FULL', speed: '250 kts', phase: 'Carrier / Field Ldg' }
-        ],
-        ifTip: 'Built for aircraft carrier ops! Practice carrier landings on USS Nimitz or USS Gerald R. Ford in IF using AoA ~8.1° and Flaps FULL.'
-      },
-      {
-        id: 'f22',
-        name: 'Lockheed Martin F-22 Raptor',
-        manufacturer: 'Lockheed Martin',
-        icao: 'F22',
-        wikiQuery: 'Lockheed Martin F-22 Raptor',
-        category: 'Military',
-        wake: 'MEDIUM (M)',
-        engines: '2× Pratt & Whitney F119-PW-100',
-        airframe: { body: 'fighter', engines: 2, tail: 'twin', sweep: 42.0 },
-        liveries: [
-          {
-            airline: 'USAF RAPTOR',
-            reg: '05-4095',
-            fuselage: '#475569',
-            belly: '#334155',
-            tailBg: '#334155',
-            tailAccent: '#38bdf8',
-            titleColor: '#f8fafc',
-            nacelle: '#334155',
-            skyTop: '#0f172a',
-            skyBot: '#1e3a8a',
-            photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/F-22_Raptor_edit1_%28cropped%29.jpg/800px-F-22_Raptor_edit1_%28cropped%29.jpg'
-          },
-          { airline: 'DEMO TEAM', reg: '09-4188', fuselage: '#334155', belly: '#1e293b', tailBg: '#1e293b', tailAccent: '#f59e0b', titleColor: '#f8fafc', nacelle: '#1e293b', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 1600, cruiseMach: 'M 1.82', cruiseKts: 1300, vmoMmo: '800 kts / M 2.25', ceilingFt: '65,000 ft', pax: 1,
-        mtowKg: 38000, mtowLbs: 83500, mlwKg: 27215, mlwLbs: 60000, mzfwKg: 21000, maxFuelKg: 8200,
-        dimensions: { wingspan: '13.56 m (44 ft)', length: '18.92 m (62 ft)', height: '5.08 m (16 ft)' },
-        runway: { takeoff: '450 m (1,476 ft)', landing: '760 m (2,493 ft)', vref: '135 – 145 kts', crosswind: '30 kts', maxTire: '215 kts' },
-        gearLimits: { vloExtend: '250 kts', vloRetract: '250 kts', vleMax: '250 kts' },
-        flaps: [
-          { setting: 'AUTO', speed: 'Mach 2.25', phase: 'Supercruise / Combat' },
-          { setting: 'TAKEOFF', speed: '250 kts', phase: 'Short Field TO' },
-          { setting: 'LANDING', speed: '250 kts', phase: 'Approach / Landing' }
-        ],
-        ifTip: 'Capable of Mach 1.8+ supercruise without afterburners! Use thrust vectoring agility for canyon runs and airshow maneuvers.'
-      },
-      {
-        id: 'a20n',
-        name: 'Airbus A320neo',
-        manufacturer: 'Airbus',
-        icao: 'A20N',
-        wikiQuery: 'Airbus A320neo airline takeoff',
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× CFM LEAP-1A26 / PW1127G',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'INDIGO', reg: 'VT-IZC', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'LUFTHANSA', reg: 'D-AINA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 3400, cruiseMach: 'M 0.78', cruiseKts: 448, vmoMmo: '350 kts / M 0.82', ceilingFt: '39,800 ft', pax: 186,
-        mtowKg: 79000, mtowLbs: 174165, mlwKg: 67400, mlwLbs: 148591, mzfwKg: 64300, maxFuelKg: 21000,
-        dimensions: { wingspan: '35.80 m (117 ft)', length: '37.57 m (123 ft)', height: '11.76 m (38 ft)' },
-        runway: { takeoff: '1,950 m (6,398 ft)', landing: '1,440 m (4,724 ft)', vref: '131 – 137 kts', crosswind: '33 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
-        flaps: [
-          { setting: 'CONF 1', speed: '230 kts', phase: 'Holding' },
-          { setting: 'CONF 1+F', speed: '215 kts', phase: 'Takeoff' },
-          { setting: 'CONF 2', speed: '200 kts', phase: 'Approach' },
-          { setting: 'CONF 3', speed: '185 kts', phase: 'Landing Alt' },
-          { setting: 'CONF FULL', speed: '177 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Larger LEAP/PW nacelles and sharklets improve climb rate and fuel efficiency over the A320ceo.'
-      },
-      {
-        id: 'a332',
-        name: 'Airbus A330-200',
-        manufacturer: 'Airbus',
-        icao: 'A332',
-        wikiQuery: 'Airbus A330-200 airline',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× Trent 772B / PW4168A / CF6-80E1',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 30.0 },
-        liveries: [
-          { airline: 'QANTAS', reg: 'VH-EBL', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#dc2626', tailAccent: '#ffffff', titleColor: '#dc2626', nacelle: '#f1f5f9', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
-          { airline: 'KLM', reg: 'PH-AOA', fuselage: '#0284c7', belly: '#e2e8f0', tailBg: '#0369a1', tailAccent: '#ffffff', titleColor: '#ffffff', nacelle: '#f1f5f9', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 7250, cruiseMach: 'M 0.82', cruiseKts: 470, vmoMmo: '330 kts / M 0.86', ceilingFt: '41,450 ft', pax: 247,
-        mtowKg: 242000, mtowLbs: 533519, mlwKg: 182000, mlwLbs: 401241, mzfwKg: 170000, maxFuelKg: 109185,
-        dimensions: { wingspan: '60.30 m (197 ft)', length: '58.82 m (193 ft)', height: '17.39 m (57 ft)' },
-        runway: { takeoff: '2,770 m (9,088 ft)', landing: '1,730 m (5,676 ft)', vref: '134 – 140 kts', crosswind: '32 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
-        flaps: [
-          { setting: 'CONF 1', speed: '240 kts', phase: 'Holding' },
-          { setting: 'CONF 1+F', speed: '215 kts', phase: 'Takeoff' },
-          { setting: 'CONF 2', speed: '196 kts', phase: 'Approach' },
-          { setting: 'CONF 3', speed: '186 kts', phase: 'Landing Alt' },
-          { setting: 'CONF FULL', speed: '180 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Long-range A330 variant with taller vertical stabilizer. Very stable on ILS approaches around 138 kts.'
-      },
-      {
-        id: 'a333',
-        name: 'Airbus A330-300',
-        manufacturer: 'Airbus',
-        icao: 'A333',
-        wikiQuery: 'Airbus A330-300 airline',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× Trent 772B / PW4170 / CF6-80E1',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 30.0 },
-        liveries: [
-          { airline: 'CATHAY PACIFIC', reg: 'B-HLV', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#065f46', tailAccent: '#ffffff', titleColor: '#065f46', nacelle: '#065f46', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'DELTA', reg: 'N801NW', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 6350, cruiseMach: 'M 0.82', cruiseKts: 470, vmoMmo: '330 kts / M 0.86', ceilingFt: '41,450 ft', pax: 290,
-        mtowKg: 242000, mtowLbs: 533519, mlwKg: 187000, mlwLbs: 412264, mzfwKg: 175000, maxFuelKg: 76740,
-        dimensions: { wingspan: '60.30 m (197 ft)', length: '63.66 m (208 ft)', height: '16.79 m (55 ft)' },
-        runway: { takeoff: '2,770 m (9,088 ft)', landing: '1,750 m (5,741 ft)', vref: '136 – 142 kts', crosswind: '32 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
-        flaps: [
-          { setting: 'CONF 1', speed: '240 kts', phase: 'Holding' },
-          { setting: 'CONF 1+F', speed: '215 kts', phase: 'Takeoff' },
-          { setting: 'CONF 2', speed: '196 kts', phase: 'Approach' },
-          { setting: 'CONF 3', speed: '186 kts', phase: 'Landing Alt' },
-          { setting: 'CONF FULL', speed: '180 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Higher passenger capacity trunk widebody popular across Asia-Pacific and transatlantic routes.'
-      },
-      {
-        id: 'a35k',
-        name: 'Airbus A350-1000',
-        manufacturer: 'Airbus',
-        icao: 'A35K',
-        wikiQuery: 'Airbus A350-1000 airline',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× Rolls-Royce Trent XWB-97',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.9 },
-        liveries: [
-          { airline: 'QATAR AIRWAYS', reg: 'A7-ANA', fuselage: '#e2e8f0', belly: '#cbd5e1', tailBg: '#7f1d1d', tailAccent: '#f8fafc', titleColor: '#7f1d1d', nacelle: '#7f1d1d', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
-          { airline: 'BRITISH AIRWAYS', reg: 'G-XWBA', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 8700, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '340 kts / M 0.89', ceilingFt: '43,100 ft', pax: 369,
-        mtowKg: 319000, mtowLbs: 703275, mlwKg: 236000, mlwLbs: 520291, mzfwKg: 223000, maxFuelKg: 124500,
-        dimensions: { wingspan: '64.75 m (212 ft)', length: '73.79 m (242 ft)', height: '17.08 m (56 ft)' },
-        runway: { takeoff: '2,900 m (9,514 ft)', landing: '2,000 m (6,562 ft)', vref: '142 – 148 kts', crosswind: '35 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '250 kts', vloRetract: '220 kts', vleMax: '280 kts / M 0.67' },
-        flaps: [
-          { setting: 'CONF 1', speed: '255 kts', phase: 'Holding' },
-          { setting: 'CONF 1+F', speed: '225 kts', phase: 'Takeoff' },
-          { setting: 'CONF 2', speed: '212 kts', phase: 'Approach' },
-          { setting: 'CONF 3', speed: '195 kts', phase: 'Landing Alt' },
-          { setting: 'CONF FULL', speed: '186 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Features 6-wheel main landing gear bogies and 7-meter longer fuselage than the A359. Watch pitch attitude on flare.'
-      },
-      {
-        id: 'b38m',
-        name: 'Boeing 737-8 MAX',
-        manufacturer: 'Boeing',
-        icao: 'B38M',
-        wikiQuery: 'Boeing 737 MAX 8 airline',
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× CFM International LEAP-1B',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'AIR INDIA EXPRESS', reg: 'VT-BXA', fuselage: '#f8fafc', belly: '#dc2626', tailBg: '#dc2626', tailAccent: '#f59e0b', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'SOUTHWEST', reg: 'N8701Q', fuselage: '#1d4ed8', belly: '#dc2626', tailBg: '#1d4ed8', tailAccent: '#facc15', titleColor: '#ffffff', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 3550, cruiseMach: 'M 0.79', cruiseKts: 453, vmoMmo: '340 kts / M 0.82', ceilingFt: '41,000 ft', pax: 189,
-        mtowKg: 82191, mtowLbs: 181200, mlwKg: 69309, mlwLbs: 152800, mzfwKg: 65952, maxFuelKg: 20730,
-        dimensions: { wingspan: '35.92 m (117 ft)', length: '39.52 m (129 ft)', height: '12.30 m (40 ft)' },
-        runway: { takeoff: '2,250 m (7,382 ft)', landing: '1,550 m (5,085 ft)', vref: '138 – 144 kts', crosswind: '35 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '270 kts', vloRetract: '235 kts', vleMax: '320 kts / M 0.82' },
-        flaps: [
-          { setting: 'FLAPS 1', speed: '250 kts', phase: 'Initial' },
-          { setting: 'FLAPS 5', speed: '250 kts', phase: 'Standard Takeoff' },
-          { setting: 'FLAPS 15', speed: '200 kts', phase: 'Short Field TO' },
-          { setting: 'FLAPS 30', speed: '175 kts', phase: 'Standard Landing' },
-          { setting: 'FLAPS 40', speed: '162 kts', phase: 'Short Runway Ldg' }
-        ],
-        ifTip: 'Split-tip winglets and LEAP-1B engines give 600+ nm extra range over the 737-800.'
-      },
-      {
-        id: 'b772',
-        name: 'Boeing 777-200ER',
-        manufacturer: 'Boeing',
-        icao: 'B772',
-        wikiQuery: 'Boeing 777-200ER airline',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× GE90-94B / Trent 895 / PW4090',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
-        liveries: [
-          { airline: 'BRITISH AIRWAYS', reg: 'G-YMMB', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
-          { airline: 'UNITED', reg: 'N794UA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 7065, cruiseMach: 'M 0.84', cruiseKts: 482, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 314,
-        mtowKg: 297550, mtowLbs: 656000, mlwKg: 213180, mlwLbs: 470000, mzfwKg: 200490, maxFuelKg: 137460,
-        dimensions: { wingspan: '60.93 m (199 ft)', length: '63.73 m (209 ft)', height: '18.51 m (60 ft)' },
-        runway: { takeoff: '2,850 m (9,350 ft)', landing: '1,650 m (5,413 ft)', vref: '136 – 142 kts', crosswind: '38 kts', maxTire: '204 kts' },
-        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
-        flaps: [
-          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
-          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Heavy TO / App' },
-          { setting: 'FLAPS 20', speed: '200 kts', phase: 'Gear Down' },
-          { setting: 'FLAPS 30', speed: '180 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Shorter fuselage than the 777-300ER gives better tailstrike clearance and quicker rotation.'
-      },
-      {
-        id: 'b77l',
-        name: 'Boeing 777-200LR',
-        manufacturer: 'Boeing',
-        icao: 'B77L',
-        wikiQuery: 'Boeing 777-200LR airline',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× General Electric GE90-110B1',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
-        liveries: [
-          { airline: 'AIR INDIA', reg: 'VT-ALG', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#f59e0b', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'EMIRATES', reg: 'A6-EWD', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#16a34a', titleColor: '#b45309', nacelle: '#f1f5f9', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 8555, cruiseMach: 'M 0.84', cruiseKts: 482, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 317,
-        mtowKg: 347452, mtowLbs: 766000, mlwKg: 223168, mlwLbs: 492000, mzfwKg: 209106, maxFuelKg: 145538,
-        dimensions: { wingspan: '64.80 m (212 ft)', length: '63.73 m (209 ft)', height: '18.59 m (61 ft)' },
-        runway: { takeoff: '2,950 m (9,678 ft)', landing: '1,700 m (5,577 ft)', vref: '138 – 144 kts', crosswind: '38 kts', maxTire: '204 kts' },
-        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
-        flaps: [
-          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
-          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Heavy TO / App' },
-          { setting: 'FLAPS 20', speed: '200 kts', phase: 'Gear Down' },
-          { setting: 'FLAPS 30', speed: '180 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Worldliner ultra-long-haul variant capable of 16+ hour nonstop sectors like VABB–KSFO or OMDB–KLAX.'
-      },
-      {
-        id: 'b77f',
-        name: 'Boeing 777F Freighter',
-        manufacturer: 'Boeing',
-        icao: 'B77F',
-        wikiQuery: 'Boeing 777F cargo freighter',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× General Electric GE90-110B1',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
-        liveries: [
-          { airline: 'FEDEX CARGO', reg: 'N850FD', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#4c1d95', tailAccent: '#f97316', titleColor: '#4c1d95', nacelle: '#4c1d95', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
-          { airline: 'LUFTHANSA CARGO', reg: 'D-ALFA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#f59e0b', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 4970, cruiseMach: 'M 0.84', cruiseKts: 482, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 4,
-        mtowKg: 347815, mtowLbs: 766800, mlwKg: 260816, mlwLbs: 575000, mzfwKg: 248115, maxFuelKg: 145538,
-        dimensions: { wingspan: '64.80 m (212 ft)', length: '63.73 m (209 ft)', height: '18.59 m (61 ft)' },
-        runway: { takeoff: '3,000 m (9,843 ft)', landing: '1,920 m (6,299 ft)', vref: '145 – 153 kts', crosswind: '38 kts', maxTire: '204 kts' },
-        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
-        flaps: [
-          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
-          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Heavy TO / App' },
-          { setting: 'FLAPS 20', speed: '200 kts', phase: 'Gear Down' },
-          { setting: 'FLAPS 30', speed: '180 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Based on the 777-200LR airframe with reinforced main deck for 102 tonnes of cargo—high landing weights require firm braking.'
-      },
-      {
-        id: 'b788',
-        name: 'Boeing 787-8 Dreamliner',
-        manufacturer: 'Boeing',
-        icao: 'B788',
-        wikiQuery: 'Boeing 787-8 Dreamliner airline',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× GEnx-1B / Trent 1000',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 32.2 },
-        liveries: [
-          { airline: 'AIR INDIA', reg: 'VT-ANH', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#f59e0b', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'ANA', reg: 'JA801A', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 7305, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '360 kts / M 0.90', ceilingFt: '43,100 ft', pax: 242,
-        mtowKg: 227930, mtowLbs: 502500, mlwKg: 172365, mlwLbs: 380000, mzfwKg: 161025, maxFuelKg: 101456,
-        dimensions: { wingspan: '60.12 m (197 ft)', length: '56.72 m (186 ft)', height: '16.92 m (55 ft)' },
-        runway: { takeoff: '2,600 m (8,530 ft)', landing: '1,650 m (5,413 ft)', vref: '132 – 138 kts', crosswind: '35 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
-        flaps: [
-          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
-          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Takeoff / App' },
-          { setting: 'FLAPS 20', speed: '195 kts', phase: 'Gear Down' },
-          { setting: 'FLAPS 30', speed: '175 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Lightest Dreamliner model—gets airborne quickly and handles regional/long-haul hybrid routes effortlessly.'
-      },
-      {
-        id: 'b78x',
-        name: 'Boeing 787-10 Dreamliner',
-        manufacturer: 'Boeing',
-        icao: 'B78X',
-        wikiQuery: 'Boeing 787-10 Dreamliner airline',
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× GEnx-1B76 / Trent 1000 TEN',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 32.2 },
-        liveries: [
-          { airline: 'SINGAPORE', reg: '9V-SCA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1e3a8a', tailAccent: '#f59e0b', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
-          { airline: 'UNITED', reg: 'N14001', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
-        rangeNm: 6330, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '360 kts / M 0.90', ceilingFt: '43,100 ft', pax: 336,
-        mtowKg: 254011, mtowLbs: 560000, mlwKg: 201849, mlwLbs: 445000, mzfwKg: 192777, maxFuelKg: 101456,
-        dimensions: { wingspan: '60.12 m (197 ft)', length: '68.28 m (224 ft)', height: '17.02 m (55 ft)' },
-        runway: { takeoff: '2,800 m (9,186 ft)', landing: '1,800 m (5,906 ft)', vref: '140 – 146 kts', crosswind: '35 kts', maxTire: '195 kts' },
-        gearLimits: { vloExtend: '270 kts', vloRetract: '250 kts', vleMax: '320 kts / M 0.82' },
-        flaps: [
-          { setting: 'FLAPS 5', speed: '235 kts', phase: 'Standard Takeoff' },
-          { setting: 'FLAPS 15', speed: '215 kts', phase: 'Takeoff / App' },
-          { setting: 'FLAPS 20', speed: '195 kts', phase: 'Gear Down' },
-          { setting: 'FLAPS 30', speed: '175 kts', phase: 'Full Landing' }
-        ],
-        ifTip: 'Longest Dreamliner stretch (68.3m)—keep pitch below 8.5° during takeoff rotation and landing flare.'
+        ifTip: 'Best aircraft for VFR mountain sightseeing, bush strips, and practicing pattern work (65 kts on final, rotate at 55 kts).'
       }
     ];
 
     /**
      * =========================================================================
-     * LIVE WIKIMEDIA COMMONS REAL AVIATION PHOTOGRAPHY ENGINE (4/4 GUARANTEED)
+     * LIVE WIKIMEDIA COMMONS REAL AVIATION PHOTOGRAPHY ENGINE (4 PHOTOS/AIRCRAFT)
+     * Pre-loads all 26 aircrafts immediately in parallel batches + supports custom URLs
      * =========================================================================
      */
-    const REAL_PHOTO_CACHE_KEY = 'if_real_aircraft_photos_v4';
-    try {
-      localStorage.removeItem('if_real_aircraft_photos_v1');
-      localStorage.removeItem('if_real_aircraft_photos_v2');
-      localStorage.removeItem('if_real_aircraft_photos_v3');
-    } catch (e) {}
-
+    const REAL_PHOTO_CACHE_KEY = 'if_real_aircraft_photos_v3';
     let realPhotoCache = JSON.parse(localStorage.getItem(REAL_PHOTO_CACHE_KEY) || '{}');
     const inFlightPhotoFetch = new Set();
 
-    const GLOBAL_AVIATION_POOL = [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg/800px-A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Airbus_A380-841_Lufthansa_D-AIMA_MUC_2010-06-02.jpg/800px-Airbus_A380-841_Lufthansa_D-AIMA_MUC_2010-06-02.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/FedEx_Express_McDonnell_Douglas_MD-11F_N584FE.jpg/800px-FedEx_Express_McDonnell_Douglas_MD-11F_N584FE.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/KLM_McDonnell_Douglas_MD-11_PH-KCD.jpg/800px-KLM_McDonnell_Douglas_MD-11_PH-KCD.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/F-22_Raptor_edit1_%28cropped%29.jpg/800px-F-22_Raptor_edit1_%28cropped%29.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Boeing_747-8_N6067E_first_flight.jpg/800px-Boeing_747-8_N6067E_first_flight.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Boeing_777-300ER_Singapore_Airlines.JPG/800px-Boeing_777-300ER_Singapore_Airlines.JPG',
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Airbus_A350-941_F-WXWB_ILA_2014_04.jpg/800px-Airbus_A350-941_F-WXWB_ILA_2014_04.jpg'
-    ];
-
-    async function queryWikimediaAircraft(queryStr) {
-      const searchTerms = encodeURIComponent(queryStr);
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+${searchTerms}&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|size&iiurlwidth=800&format=json&origin=*`;
-      const res = await fetch(url);
-      if (!res.ok) return [];
-      const data = await res.json();
-      const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
-      const urls = [];
-
-      for (const p of pages) {
-        const info = p.imageinfo && p.imageinfo[0];
-        const title = (p.title || '').toLowerCase();
-        if (!info || !info.thumburl) continue;
-        if (/(logo|icon|seat|cabin|map|diagram|cockpit|chart|flag|patch|stamp|svg)/i.test(title)) continue;
-        if (info.width && info.height && info.width >= info.height) {
-          if (!urls.includes(info.thumburl)) urls.push(info.thumburl);
-        }
-      }
-      return urls;
+    function getCustomUserPhotos(ac) {
+      if (!ac || !Array.isArray(ac.photos)) return [];
+      return ac.photos.map(u => (typeof u === 'string' && u.trim().startsWith('http') ? u.trim() : ''));
     }
 
     async function fetchRealPhotosForAircraft(ac) {
       if (!ac || inFlightPhotoFetch.has(ac.id)) return;
+      const custom = getCustomUserPhotos(ac);
+      if (custom.filter(Boolean).length >= 4) return;
       if (Array.isArray(realPhotoCache[ac.id]) && realPhotoCache[ac.id].length >= 4) return;
 
       inFlightPhotoFetch.add(ac.id);
       try {
+        const queries = [ac.wikiQuery || ac.name, `${ac.name} aircraft`];
         const validUrls = [];
-        ac.liveries.forEach(l => {
-          if (l.photoUrl && !validUrls.includes(l.photoUrl)) validUrls.push(l.photoUrl);
-        });
-
-        const queries = [
-          ac.wikiQuery || ac.name,
-          `${ac.manufacturer} ${ac.icao}`,
-          ac.name.split('-')[0]
-        ];
+        const seeded = ac.liveries[0]?.photoUrl;
+        if (seeded) validUrls.push(seeded);
 
         for (const q of queries) {
           if (validUrls.length >= 4) break;
-          const found = await queryWikimediaAircraft(q);
-          for (const u of found) {
-            if (!validUrls.includes(u)) validUrls.push(u);
+          const searchTerms = encodeURIComponent(q);
+          const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+${searchTerms}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|size&iiurlwidth=800&format=json&origin=*`;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+
+          for (const p of pages) {
+            const info = p.imageinfo && p.imageinfo[0];
+            const title = (p.title || '').toLowerCase();
+            if (!info || !info.thumburl) continue;
+            if (title.includes('logo') || title.includes('icon') || title.includes('seat') || title.includes('cabin') || title.includes('map') || title.includes('diagram')) continue;
+            if (info.width && info.height && info.width >= info.height) {
+              if (!validUrls.includes(info.thumburl)) {
+                validUrls.push(info.thumburl);
+              }
+            }
             if (validUrls.length >= 4) break;
           }
         }
 
-        let poolCursor = ac.id.charCodeAt(0) % GLOBAL_AVIATION_POOL.length;
-        while (validUrls.length < 4) {
-          const fallbackUrl = GLOBAL_AVIATION_POOL[poolCursor % GLOBAL_AVIATION_POOL.length];
-          if (!validUrls.includes(fallbackUrl)) validUrls.push(fallbackUrl);
-          poolCursor++;
-        }
+        if (validUrls.length > 0) {
+          while (validUrls.length < 4) validUrls.push(validUrls[validUrls.length - 1]);
+          realPhotoCache[ac.id] = validUrls.slice(0, 4);
+          localStorage.setItem(REAL_PHOTO_CACHE_KEY, JSON.stringify(realPhotoCache));
 
-        realPhotoCache[ac.id] = validUrls.slice(0, 4);
-        localStorage.setItem(REAL_PHOTO_CACHE_KEY, JSON.stringify(realPhotoCache));
+          // Pre-warm image in browser memory immediately so card & modal show it instantly
+          const preload = new Image();
+          preload.src = getRealPhotoForSlot(ac, 0);
 
-        const cardImg = document.getElementById(`card-real-img-${ac.id}`);
-        if (cardImg && validUrls[0]) {
-          cardImg.src = validUrls[0];
-        }
-        if (currentModalAircraftId === ac.id) {
-          selectModalView(currentModalView);
+          const cardImg = document.getElementById(`card-real-img-${ac.id}`);
+          if (cardImg && getRealPhotoForSlot(ac, 0)) {
+            cardImg.src = getRealPhotoForSlot(ac, 0);
+          }
+          if (currentModalAircraftId === ac.id) {
+            selectModalView(currentModalView);
+          }
         }
       } catch (e) {
       } finally {
@@ -2042,281 +2042,53 @@
     }
 
     function prefetchAllRealPhotos() {
+      // Load all 26 aircrafts rapidly on app boot so every card shows real photo without clicking
       AIRCRAFT_FLEET.forEach((ac, idx) => {
-        setTimeout(() => fetchRealPhotosForAircraft(ac), idx * 140);
+        setTimeout(() => fetchRealPhotosForAircraft(ac), idx * 70);
       });
     }
 
     function getRealPhotoForSlot(ac, idx) {
+      const custom = getCustomUserPhotos(ac);
+      if (custom[idx]) return custom[idx];
       const cached = realPhotoCache[ac.id];
       if (Array.isArray(cached) && cached[idx]) return cached[idx];
       if (idx === 0 && ac.liveries[0]?.photoUrl) return ac.liveries[0].photoUrl;
       if (idx === 1 && ac.liveries[1]?.photoUrl) return ac.liveries[1].photoUrl;
-      const fallbackIdx = (ac.id.charCodeAt(0) + idx) % GLOBAL_AVIATION_POOL.length;
-      return GLOBAL_AVIATION_POOL[fallbackIdx];
+      return '';
     }
 
     const CATEGORIES = ['All', 'Favorites', 'Widebody', 'Narrowbody', 'Regional', 'Turboprop & GA', 'Military'];
     const VIEW_LABELS = ['Real Photo 1', 'Real Photo 2', 'Real Photo 3', 'Real Photo 4'];
 
-    // Real-World Major Infinite Flight Airports & Runways Database
+    // 25 Real-World Major Infinite Flight Airports & Runways Database
     const AIRPORTS_DB = [
-      {
-        icao: 'VABB', name: 'Mumbai Chhatrapati Shivaji', elevFt: 39,
-        defaultWx: { wdir: 260, wspd: 14, oat: 30, qnh: 1011 },
-        runways: [
-          { id: '27', hdg: 272, lengthFt: 11302 },
-          { id: '09', hdg: 92, lengthFt: 11302 },
-          { id: '14', hdg: 141, lengthFt: 9420 },
-          { id: '32', hdg: 321, lengthFt: 9420 }
-        ]
-      },
-      {
-        icao: 'VIDP', name: 'Delhi Indira Gandhi Intl', elevFt: 777,
-        defaultWx: { wdir: 290, wspd: 10, oat: 26, qnh: 1014 },
-        runways: [
-          { id: '28', hdg: 281, lengthFt: 12500 },
-          { id: '10', hdg: 101, lengthFt: 12500 },
-          { id: '29L', hdg: 292, lengthFt: 14534 },
-          { id: '11R', hdg: 112, lengthFt: 14534 },
-          { id: '29R', hdg: 292, lengthFt: 14534 },
-          { id: '11L', hdg: 112, lengthFt: 14534 },
-          { id: '27', hdg: 271, lengthFt: 9229 },
-          { id: '09', hdg: 91, lengthFt: 9229 }
-        ]
-      },
-      {
-        icao: 'OMDB', name: 'Dubai International', elevFt: 62,
-        defaultWx: { wdir: 310, wspd: 15, oat: 36, qnh: 1008 },
-        runways: [
-          { id: '30R', hdg: 301, lengthFt: 13123 },
-          { id: '12L', hdg: 121, lengthFt: 13123 },
-          { id: '30L', hdg: 301, lengthFt: 14600 },
-          { id: '12R', hdg: 121, lengthFt: 14600 }
-        ]
-      },
-      {
-        icao: 'EGLL', name: 'London Heathrow', elevFt: 83,
-        defaultWx: { wdir: 265, wspd: 16, oat: 14, qnh: 1016 },
-        runways: [
-          { id: '27R', hdg: 271, lengthFt: 12802 },
-          { id: '09L', hdg: 91, lengthFt: 12802 },
-          { id: '27L', hdg: 271, lengthFt: 12008 },
-          { id: '09R', hdg: 91, lengthFt: 12008 }
-        ]
-      },
-      {
-        icao: 'KJFK', name: 'New York John F. Kennedy', elevFt: 13,
-        defaultWx: { wdir: 310, wspd: 18, oat: 16, qnh: 1018 },
-        runways: [
-          { id: '31L', hdg: 314, lengthFt: 14511 },
-          { id: '13R', hdg: 134, lengthFt: 14511 },
-          { id: '31R', hdg: 314, lengthFt: 10000 },
-          { id: '13L', hdg: 134, lengthFt: 10000 },
-          { id: '22R', hdg: 224, lengthFt: 12079 },
-          { id: '04L', hdg: 44, lengthFt: 12079 },
-          { id: '22L', hdg: 224, lengthFt: 8400 },
-          { id: '04R', hdg: 44, lengthFt: 8400 }
-        ]
-      },
-      {
-        icao: 'WSSS', name: 'Singapore Changi', elevFt: 22,
-        defaultWx: { wdir: 40, wspd: 11, oat: 31, qnh: 1010 },
-        runways: [
-          { id: '02L', hdg: 23, lengthFt: 13123 },
-          { id: '20R', hdg: 203, lengthFt: 13123 },
-          { id: '02C', hdg: 23, lengthFt: 13123 },
-          { id: '20C', hdg: 203, lengthFt: 13123 }
-        ]
-      },
-      {
-        icao: 'RJTT', name: 'Tokyo Haneda', elevFt: 35,
-        defaultWx: { wdir: 340, wspd: 15, oat: 18, qnh: 1015 },
-        runways: [
-          { id: '34R', hdg: 337, lengthFt: 11024 },
-          { id: '16L', hdg: 157, lengthFt: 11024 },
-          { id: '34L', hdg: 337, lengthFt: 9843 },
-          { id: '16R', hdg: 157, lengthFt: 9843 },
-          { id: '05', hdg: 51, lengthFt: 8202 },
-          { id: '23', hdg: 231, lengthFt: 8202 }
-        ]
-      },
-      {
-        icao: 'EDDF', name: 'Frankfurt am Main', elevFt: 364,
-        defaultWx: { wdir: 250, wspd: 14, oat: 15, qnh: 1017 },
-        runways: [
-          { id: '25C', hdg: 249, lengthFt: 13123 },
-          { id: '07C', hdg: 69, lengthFt: 13123 },
-          { id: '25L', hdg: 249, lengthFt: 13123 },
-          { id: '07R', hdg: 69, lengthFt: 13123 },
-          { id: '18', hdg: 180, lengthFt: 13123 }
-        ]
-      },
-      {
-        icao: 'KLAX', name: 'Los Angeles International', elevFt: 128,
-        defaultWx: { wdir: 250, wspd: 12, oat: 22, qnh: 1015 },
-        runways: [
-          { id: '25R', hdg: 251, lengthFt: 12091 },
-          { id: '07L', hdg: 71, lengthFt: 12091 },
-          { id: '24L', hdg: 251, lengthFt: 10885 },
-          { id: '06R', hdg: 71, lengthFt: 10885 }
-        ]
-      },
-      {
-        icao: 'YSSY', name: 'Sydney Kingsford Smith', elevFt: 21,
-        defaultWx: { wdir: 170, wspd: 16, oat: 24, qnh: 1014 },
-        runways: [
-          { id: '16R', hdg: 168, lengthFt: 12999 },
-          { id: '34L', hdg: 348, lengthFt: 12999 },
-          { id: '16L', hdg: 168, lengthFt: 7999 },
-          { id: '34R', hdg: 348, lengthFt: 7999 }
-        ]
-      },
-      {
-        icao: 'LFPG', name: 'Paris Charles de Gaulle', elevFt: 392,
-        defaultWx: { wdir: 260, wspd: 14, oat: 15, qnh: 1016 },
-        runways: [
-          { id: '27L', hdg: 266, lengthFt: 13780 },
-          { id: '09R', hdg: 86, lengthFt: 13780 },
-          { id: '26R', hdg: 266, lengthFt: 13829 },
-          { id: '08L', hdg: 86, lengthFt: 13829 }
-        ]
-      },
-      {
-        icao: 'ZGGG', name: 'Guangzhou Baiyun Intl', elevFt: 50,
-        defaultWx: { wdir: 140, wspd: 11, oat: 28, qnh: 1012 },
-        runways: [
-          { id: '02R', hdg: 19, lengthFt: 12467 },
-          { id: '20L', hdg: 199, lengthFt: 12467 },
-          { id: '01', hdg: 19, lengthFt: 11811 },
-          { id: '19', hdg: 199, lengthFt: 11811 }
-        ]
-      },
-      {
-        icao: 'ZGSZ', name: 'Shenzhen Baoan Intl', elevFt: 13,
-        defaultWx: { wdir: 120, wspd: 12, oat: 29, qnh: 1012 },
-        runways: [
-          { id: '15', hdg: 154, lengthFt: 11155 },
-          { id: '33', hdg: 334, lengthFt: 11155 },
-          { id: '16', hdg: 154, lengthFt: 12467 },
-          { id: '34', hdg: 334, lengthFt: 12467 }
-        ]
-      },
-      {
-        icao: 'CYYZ', name: 'Toronto Pearson Intl', elevFt: 569,
-        defaultWx: { wdir: 280, wspd: 16, oat: 10, qnh: 1018 },
-        runways: [
-          { id: '23', hdg: 237, lengthFt: 11120 },
-          { id: '05', hdg: 57, lengthFt: 11120 },
-          { id: '24R', hdg: 237, lengthFt: 11050 },
-          { id: '06L', hdg: 57, lengthFt: 11050 }
-        ]
-      },
-      {
-        icao: 'OTHH', name: 'Doha Hamad International', elevFt: 13,
-        defaultWx: { wdir: 330, wspd: 15, oat: 35, qnh: 1009 },
-        runways: [
-          { id: '34L', hdg: 337, lengthFt: 15912 },
-          { id: '16R', hdg: 157, lengthFt: 15912 },
-          { id: '34R', hdg: 337, lengthFt: 13944 },
-          { id: '16L', hdg: 157, lengthFt: 13944 }
-        ]
-      },
-      {
-        icao: 'NZAA', name: 'Auckland International', elevFt: 23,
-        defaultWx: { wdir: 230, wspd: 18, oat: 18, qnh: 1015 },
-        runways: [
-          { id: '23L', hdg: 232, lengthFt: 11926 },
-          { id: '05R', hdg: 52, lengthFt: 11926 }
-        ]
-      },
-      {
-        icao: 'KSFO', name: 'San Francisco International', elevFt: 13,
-        defaultWx: { wdir: 280, wspd: 17, oat: 16, qnh: 1017 },
-        runways: [
-          { id: '28R', hdg: 284, lengthFt: 11870 },
-          { id: '10L', hdg: 104, lengthFt: 11870 },
-          { id: '28L', hdg: 284, lengthFt: 11381 },
-          { id: '10R', hdg: 104, lengthFt: 11381 },
-          { id: '01R', hdg: 14, lengthFt: 8650 },
-          { id: '19L', hdg: 194, lengthFt: 8650 }
-        ]
-      },
-      {
-        icao: 'RCTP', name: 'Taipei Taoyuan Intl', elevFt: 106,
-        defaultWx: { wdir: 50, wspd: 15, oat: 25, qnh: 1014 },
-        runways: [
-          { id: '05L', hdg: 53, lengthFt: 12008 },
-          { id: '23R', hdg: 233, lengthFt: 12008 },
-          { id: '05R', hdg: 53, lengthFt: 12467 },
-          { id: '23L', hdg: 233, lengthFt: 12467 }
-        ]
-      },
-      {
-        icao: 'RPLL', name: 'Manila Ninoy Aquino Intl', elevFt: 75,
-        defaultWx: { wdir: 90, wspd: 11, oat: 31, qnh: 1011 },
-        runways: [
-          { id: '06', hdg: 62, lengthFt: 12260 },
-          { id: '24', hdg: 242, lengthFt: 12260 },
-          { id: '13', hdg: 133, lengthFt: 7408 },
-          { id: '31', hdg: 313, lengthFt: 7408 }
-        ]
-      },
-      {
-        icao: 'VOBL', name: 'Bengaluru Kempegowda Intl', elevFt: 3002,
-        defaultWx: { wdir: 270, wspd: 12, oat: 26, qnh: 1015 },
-        runways: [
-          { id: '27L', hdg: 272, lengthFt: 13123 },
-          { id: '09R', hdg: 92, lengthFt: 13123 },
-          { id: '27R', hdg: 272, lengthFt: 13123 },
-          { id: '09L', hdg: 92, lengthFt: 13123 }
-        ]
-      },
-      {
-        icao: 'VTSP', name: 'Phuket International', elevFt: 82,
-        defaultWx: { wdir: 260, wspd: 12, oat: 30, qnh: 1010 },
-        runways: [
-          { id: '27', hdg: 269, lengthFt: 9843 },
-          { id: '09', hdg: 89, lengthFt: 9843 }
-        ]
-      },
-      {
-        icao: 'VTBS', name: 'Bangkok Suvarnabhumi', elevFt: 5,
-        defaultWx: { wdir: 190, wspd: 11, oat: 32, qnh: 1010 },
-        runways: [
-          { id: '19L', hdg: 195, lengthFt: 13123 },
-          { id: '01R', hdg: 15, lengthFt: 13123 },
-          { id: '19R', hdg: 195, lengthFt: 12139 },
-          { id: '01L', hdg: 15, lengthFt: 12139 }
-        ]
-      },
-      {
-        icao: 'RJAA', name: 'Tokyo Narita International', elevFt: 141,
-        defaultWx: { wdir: 340, wspd: 14, oat: 17, qnh: 1015 },
-        runways: [
-          { id: '34L', hdg: 336, lengthFt: 13123 },
-          { id: '16R', hdg: 156, lengthFt: 13123 },
-          { id: '34R', hdg: 336, lengthFt: 8202 },
-          { id: '16L', hdg: 156, lengthFt: 8202 }
-        ]
-      },
-      {
-        icao: 'RKSI', name: 'Seoul Incheon International', elevFt: 23,
-        defaultWx: { wdir: 320, wspd: 15, oat: 14, qnh: 1018 },
-        runways: [
-          { id: '33L', hdg: 331, lengthFt: 12303 },
-          { id: '15R', hdg: 151, lengthFt: 12303 },
-          { id: '34', hdg: 331, lengthFt: 13123 },
-          { id: '16', hdg: 151, lengthFt: 13123 }
-        ]
-      },
-      {
-        icao: 'CUSTOM', name: 'Custom Airport / Strip', elevFt: 500,
-        defaultWx: { wdir: 270, wspd: 10, oat: 20, qnh: 1013 },
-        runways: [
-          { id: 'CUSTOM', hdg: 270, lengthFt: 10500 }
-        ]
-      }
+      { icao: 'VABB', name: 'Mumbai Chhatrapati Shivaji', elevFt: 39, defaultWx: { wdir: 260, wspd: 14, oat: 30, qnh: 1011 }, runways: [{ id: '27', hdg: 272, lengthFt: 11302 }, { id: '09', hdg: 92, lengthFt: 11302 }, { id: '14', hdg: 141, lengthFt: 9420 }, { id: '32', hdg: 321, lengthFt: 9420 }] },
+      { icao: 'VIDP', name: 'Delhi Indira Gandhi Intl', elevFt: 777, defaultWx: { wdir: 290, wspd: 10, oat: 26, qnh: 1014 }, runways: [{ id: '28', hdg: 281, lengthFt: 12500 }, { id: '10', hdg: 101, lengthFt: 12500 }, { id: '29L', hdg: 292, lengthFt: 14534 }, { id: '11R', hdg: 112, lengthFt: 14534 }, { id: '29R', hdg: 292, lengthFt: 14534 }, { id: '11L', hdg: 112, lengthFt: 14534 }, { id: '27', hdg: 271, lengthFt: 9229 }, { id: '09', hdg: 91, lengthFt: 9229 }] },
+      { icao: 'VOBL', name: 'Bengaluru Kempegowda Intl', elevFt: 3000, defaultWx: { wdir: 90, wspd: 12, oat: 24, qnh: 1015 }, runways: [{ id: '09L', hdg: 91, lengthFt: 13123 }, { id: '27R', hdg: 271, lengthFt: 13123 }, { id: '09R', hdg: 91, lengthFt: 13123 }, { id: '27L', hdg: 271, lengthFt: 13123 }] },
+      { icao: 'OMDB', name: 'Dubai International', elevFt: 62, defaultWx: { wdir: 310, wspd: 15, oat: 36, qnh: 1008 }, runways: [{ id: '30R', hdg: 301, lengthFt: 13123 }, { id: '12L', hdg: 121, lengthFt: 13123 }, { id: '30L', hdg: 301, lengthFt: 14600 }, { id: '12R', hdg: 121, lengthFt: 14600 }] },
+      { icao: 'OTHH', name: 'Doha Hamad International', elevFt: 13, defaultWx: { wdir: 340, wspd: 14, oat: 34, qnh: 1009 }, runways: [{ id: '34R', hdg: 337, lengthFt: 15912 }, { id: '16L', hdg: 157, lengthFt: 15912 }, { id: '34L', hdg: 337, lengthFt: 13944 }, { id: '16R', hdg: 157, lengthFt: 13944 }] },
+      { icao: 'EGLL', name: 'London Heathrow', elevFt: 83, defaultWx: { wdir: 265, wspd: 16, oat: 14, qnh: 1016 }, runways: [{ id: '27R', hdg: 271, lengthFt: 12802 }, { id: '09L', hdg: 91, lengthFt: 12802 }, { id: '27L', hdg: 271, lengthFt: 12008 }, { id: '09R', hdg: 91, lengthFt: 12008 }] },
+      { icao: 'LFPG', name: 'Paris Charles de Gaulle', elevFt: 392, defaultWx: { wdir: 250, wspd: 14, oat: 15, qnh: 1016 }, runways: [{ id: '26R', hdg: 266, lengthFt: 13829 }, { id: '08L', hdg: 86, lengthFt: 13829 }, { id: '27L', hdg: 266, lengthFt: 13780 }, { id: '09R', hdg: 86, lengthFt: 13780 }] },
+      { icao: 'EDDF', name: 'Frankfurt am Main', elevFt: 364, defaultWx: { wdir: 250, wspd: 14, oat: 15, qnh: 1017 }, runways: [{ id: '25C', hdg: 249, lengthFt: 13123 }, { id: '07C', hdg: 69, lengthFt: 13123 }, { id: '25L', hdg: 249, lengthFt: 13123 }, { id: '07R', hdg: 69, lengthFt: 13123 }, { id: '18', hdg: 180, lengthFt: 13123 }] },
+      { icao: 'KJFK', name: 'New York John F. Kennedy', elevFt: 13, defaultWx: { wdir: 310, wspd: 18, oat: 16, qnh: 1018 }, runways: [{ id: '31L', hdg: 314, lengthFt: 14511 }, { id: '13R', hdg: 134, lengthFt: 14511 }, { id: '31R', hdg: 314, lengthFt: 10000 }, { id: '13L', hdg: 134, lengthFt: 10000 }, { id: '22R', hdg: 224, lengthFt: 12079 }, { id: '04L', hdg: 44, lengthFt: 12079 }] },
+      { icao: 'KLAX', name: 'Los Angeles International', elevFt: 128, defaultWx: { wdir: 250, wspd: 12, oat: 22, qnh: 1015 }, runways: [{ id: '25R', hdg: 251, lengthFt: 12091 }, { id: '07L', hdg: 71, lengthFt: 12091 }, { id: '24L', hdg: 251, lengthFt: 10885 }, { id: '06R', hdg: 71, lengthFt: 10885 }] },
+      { icao: 'KSFO', name: 'San Francisco International', elevFt: 13, defaultWx: { wdir: 285, wspd: 16, oat: 17, qnh: 1016 }, runways: [{ id: '28R', hdg: 284, lengthFt: 11870 }, { id: '10L', hdg: 104, lengthFt: 11870 }, { id: '28L', hdg: 284, lengthFt: 11381 }, { id: '10R', hdg: 104, lengthFt: 11381 }, { id: '01R', hdg: 14, lengthFt: 8650 }] },
+      { icao: 'CYYZ', name: 'Toronto Pearson Intl', elevFt: 569, defaultWx: { wdir: 240, wspd: 15, oat: 12, qnh: 1017 }, runways: [{ id: '23', hdg: 237, lengthFt: 11120 }, { id: '05', hdg: 57, lengthFt: 11120 }, { id: '24R', hdg: 237, lengthFt: 11050 }, { id: '06L', hdg: 57, lengthFt: 11050 }] },
+      { icao: 'WSSS', name: 'Singapore Changi', elevFt: 22, defaultWx: { wdir: 40, wspd: 11, oat: 31, qnh: 1010 }, runways: [{ id: '02L', hdg: 23, lengthFt: 13123 }, { id: '20R', hdg: 203, lengthFt: 13123 }, { id: '02C', hdg: 23, lengthFt: 13123 }, { id: '20C', hdg: 203, lengthFt: 13123 }] },
+      { icao: 'VHHH', name: 'Hong Kong Chek Lap Kok', elevFt: 28, defaultWx: { wdir: 80, wspd: 14, oat: 27, qnh: 1013 }, runways: [{ id: '07R', hdg: 74, lengthFt: 12467 }, { id: '25L', hdg: 254, lengthFt: 12467 }, { id: '07L', hdg: 74, lengthFt: 12467 }, { id: '25R', hdg: 254, lengthFt: 12467 }] },
+      { icao: 'ZGGG', name: 'Guangzhou Baiyun Intl', elevFt: 50, defaultWx: { wdir: 20, wspd: 11, oat: 26, qnh: 1014 }, runways: [{ id: '02R', hdg: 18, lengthFt: 12467 }, { id: '20L', hdg: 198, lengthFt: 12467 }, { id: '01', hdg: 18, lengthFt: 11811 }, { id: '19', hdg: 198, lengthFt: 11811 }] },
+      { icao: 'ZGSZ', name: 'Shenzhen Baoan Intl', elevFt: 13, defaultWx: { wdir: 150, wspd: 10, oat: 27, qnh: 1013 }, runways: [{ id: '16', hdg: 155, lengthFt: 12467 }, { id: '34', hdg: 335, lengthFt: 12467 }] },
+      { icao: 'RCTP', name: 'Taipei Taoyuan Intl', elevFt: 106, defaultWx: { wdir: 50, wspd: 16, oat: 24, qnh: 1015 }, runways: [{ id: '05L', hdg: 52, lengthFt: 12008 }, { id: '23R', hdg: 232, lengthFt: 12008 }, { id: '05R', hdg: 52, lengthFt: 12467 }, { id: '23L', hdg: 232, lengthFt: 12467 }] },
+      { icao: 'RPLL', name: 'Manila Ninoy Aquino Intl', elevFt: 75, defaultWx: { wdir: 60, wspd: 12, oat: 31, qnh: 1011 }, runways: [{ id: '06', hdg: 61, lengthFt: 12260 }, { id: '24', hdg: 241, lengthFt: 12260 }] },
+      { icao: 'VTBS', name: 'Bangkok Suvarnabhumi', elevFt: 5, defaultWx: { wdir: 190, wspd: 11, oat: 32, qnh: 1010 }, runways: [{ id: '19L', hdg: 194, lengthFt: 13123 }, { id: '01R', hdg: 14, lengthFt: 13123 }, { id: '19R', hdg: 194, lengthFt: 12139 }, { id: '01L', hdg: 14, lengthFt: 12139 }] },
+      { icao: 'VTSP', name: 'Phuket International', elevFt: 82, defaultWx: { wdir: 270, wspd: 10, oat: 31, qnh: 1010 }, runways: [{ id: '27', hdg: 270, lengthFt: 9843 }, { id: '09', hdg: 90, lengthFt: 9843 }] },
+      { icao: 'RJTT', name: 'Tokyo Haneda', elevFt: 35, defaultWx: { wdir: 340, wspd: 15, oat: 18, qnh: 1015 }, runways: [{ id: '34R', hdg: 337, lengthFt: 11024 }, { id: '16L', hdg: 157, lengthFt: 11024 }, { id: '34L', hdg: 337, lengthFt: 9843 }, { id: '16R', hdg: 157, lengthFt: 9843 }, { id: '05', hdg: 51, lengthFt: 8202 }] },
+      { icao: 'RJAA', name: 'Tokyo Narita Intl', elevFt: 141, defaultWx: { wdir: 335, wspd: 14, oat: 17, qnh: 1015 }, runways: [{ id: '34L', hdg: 336, lengthFt: 13123 }, { id: '16R', hdg: 156, lengthFt: 13123 }, { id: '34R', hdg: 336, lengthFt: 8202 }] },
+      { icao: 'RKSI', name: 'Seoul Incheon Intl', elevFt: 23, defaultWx: { wdir: 330, wspd: 13, oat: 14, qnh: 1018 }, runways: [{ id: '33L', hdg: 333, lengthFt: 12303 }, { id: '15R', hdg: 153, lengthFt: 12303 }, { id: '34R', hdg: 333, lengthFt: 13123 }, { id: '16L', hdg: 153, lengthFt: 13123 }] },
+      { icao: 'YSSY', name: 'Sydney Kingsford Smith', elevFt: 21, defaultWx: { wdir: 170, wspd: 16, oat: 24, qnh: 1014 }, runways: [{ id: '16R', hdg: 168, lengthFt: 12999 }, { id: '34L', hdg: 348, lengthFt: 12999 }, { id: '16L', hdg: 168, lengthFt: 7999 }, { id: '34R', hdg: 348, lengthFt: 7999 }] },
+      { icao: 'NZAA', name: 'Auckland International', elevFt: 23, defaultWx: { wdir: 230, wspd: 15, oat: 19, qnh: 1015 }, runways: [{ id: '23L', hdg: 232, lengthFt: 11926 }, { id: '05R', hdg: 52, lengthFt: 11926 }] },
+      { icao: 'CUSTOM', name: 'Custom Airport / Strip', elevFt: 500, defaultWx: { wdir: 270, wspd: 10, oat: 20, qnh: 1013 }, runways: [{ id: 'CUSTOM', hdg: 270, lengthFt: 10500 }] }
     ];
 
     // App State
@@ -2342,6 +2114,7 @@
       return audioCtx;
     }
 
+    // Realistic Avionics & Cockpit Audio Engine (Zero bubble sound, zero scroll trigger)
     function playCockpitSfx(type = 'tap') {
       if (!sfxEnabled) return;
       const ctx = getAudioContext();
@@ -2352,42 +2125,30 @@
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(190, now);
-        osc.frequency.exponentialRampToValueAtTime(95, now + 0.018);
-        gain.gain.setValueAtTime(0.06, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.025);
+        gain.gain.setValueAtTime(0.055, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 0.022);
-      } else if (type === 'nav') {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(145, now);
-        osc.frequency.exponentialRampToValueAtTime(68, now + 0.035);
-        gain.gain.setValueAtTime(0.09, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.04);
+        osc.stop(now + 0.03);
       } else if (type === 'switch_on' || type === 'switch_off') {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'square';
-        const f1 = type === 'switch_on' ? 1450 : 980;
-        const f2 = type === 'switch_on' ? 1850 : 620;
-        osc.frequency.setValueAtTime(f1, now);
-        osc.frequency.setValueAtTime(f2, now + 0.01);
-        gain.gain.setValueAtTime(0.045, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+        osc.type = 'triangle';
+        const startFreq = type === 'switch_on' ? 1350 : 920;
+        const endFreq = type === 'switch_on' ? 580 : 410;
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.026);
+        gain.gain.setValueAtTime(0.085, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 0.024);
+        osc.stop(now + 0.032);
       } else if (type === 'chime') {
-        [587.33, 880].forEach((freq, idx) => {
+        [783.99, 1046.5].forEach((freq, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           const t0 = now + idx * 0.11;
@@ -2395,25 +2156,25 @@
           osc.frequency.setValueAtTime(freq, t0);
           gain.gain.setValueAtTime(0.001, t0);
           gain.gain.linearRampToValueAtTime(0.08, t0 + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.34);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t0);
-          osc.stop(t0 + 0.36);
+          osc.stop(t0 + 0.32);
         });
       } else if (type === 'dispatch') {
-        [523.25, 783.99].forEach((freq, idx) => {
+        [659.25, 880, 1174.66].forEach((freq, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          const t0 = now + idx * 0.075;
-          osc.type = 'triangle';
+          const t0 = now + idx * 0.07;
+          osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, t0);
-          gain.gain.setValueAtTime(0.07, t0);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+          gain.gain.setValueAtTime(0.065, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t0);
-          osc.stop(t0 + 0.26);
+          osc.stop(t0 + 0.24);
         });
       }
     }
@@ -2445,31 +2206,25 @@
       if (sfxEnabled) playCockpitSfx('chime');
     }
 
-    let ptrDownX = 0;
-    let ptrDownY = 0;
-    let ptrMoved = false;
-
+    // Strict Tap-Only Detector (< 8px movement) — Never triggers while scrolling!
+    let touchStartX = 0, touchStartY = 0, isScrollingGesture = false;
     document.addEventListener('pointerdown', (e) => {
-      ptrDownX = e.clientX;
-      ptrDownY = e.clientY;
-      ptrMoved = false;
+      touchStartX = e.clientX;
+      touchStartY = e.clientY;
+      isScrollingGesture = false;
     }, { passive: true });
 
     document.addEventListener('pointermove', (e) => {
-      if (Math.abs(e.clientX - ptrDownX) > 8 || Math.abs(e.clientY - ptrDownY) > 8) {
-        ptrMoved = true;
+      if (Math.abs(e.clientX - touchStartX) > 8 || Math.abs(e.clientY - touchStartY) > 8) {
+        isScrollingGesture = true;
       }
     }, { passive: true });
 
     document.addEventListener('pointerup', (e) => {
-      if (!sfxEnabled || ptrMoved) return;
+      if (!sfxEnabled || isScrollingGesture) return;
       const target = e.target.closest('button, select, article');
       if (!target || target.id === 'sound-toggle-btn') return;
-      if (target.id && target.id.startsWith('nav-btn-')) {
-        playCockpitSfx('nav');
-      } else {
-        playCockpitSfx('tap');
-      }
+      playCockpitSfx('tap');
     }, { passive: true });
 
     let activeRouteMode = 'va';
@@ -2477,296 +2232,50 @@
     let customVaRoutes = JSON.parse(localStorage.getItem('if_custom_va_routes_v1') || '[]');
 
     const DEFAULT_VA_ROUTES = [
-      {
-        id: 'va-1', type: 'va', airline: 'Air India Virtual', code: 'AIC', callsign: 'AIRINDIA 101VA', flightNo: 'AI101',
-        dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'KJFK', arrName: 'New York JFK Intl',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6364, blockTime: '14h 25m',
-        cruiseFL: 'FL340 / FL360', rankTag: 'Senior Captain • Ultra Long Haul', estFuelKg: 118500,
-        waypoints: 'VIDP SID INTIL M890 ASARI N644 LEGIN UP652 PENOR NAT-B KJFK'
-      },
-      {
-        id: 'va-2', type: 'va', airline: 'Air India Virtual', code: 'AIC', callsign: 'AIRINDIA 131VA', flightNo: 'AI131',
-        dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'EGLL', arrName: 'London Heathrow',
-        aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 3896, blockTime: '09h 10m',
-        cruiseFL: 'FL380', rankTag: 'Long Haul Division', estFuelKg: 54200,
-        waypoints: 'VABB SID ANOLI P574 TOTOX UL223 DASIS UL602 RKN UL980 LOGAN EGLL'
-      },
-      {
-        id: 'va-3', type: 'va', airline: 'IndiGo Virtual', code: 'IGO', callsign: 'IFLY 1401VA', flightNo: '6E1401',
-        dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'OMDB', arrName: 'Dubai International',
-        aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 1042, blockTime: '02h 55m',
-        cruiseFL: 'FL360', rankTag: 'First Officer • Intl Short Haul', estFuelKg: 9400,
-        waypoints: 'VABB SID BBB P574 TOTOX P574 SOLUD STAR OMDB'
-      },
-      {
-        id: 'va-4', type: 'va', airline: 'IndiGo Virtual', code: 'IGO', callsign: 'IFLY 2134VA', flightNo: '6E2134',
-        dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji',
-        aircraftIcao: 'A320', aircraftName: 'Airbus A320-200', distanceNm: 614, blockTime: '02h 05m',
-        cruiseFL: 'FL350', rankTag: 'Cadet / Trunk Domestic', estFuelKg: 5850,
-        waypoints: 'VIDP SID IGINO Q12 PRATAP G452 SG STAR VABB'
-      },
-      {
-        id: 'va-5', type: 'va', airline: 'Emirates Virtual', code: 'UAE', callsign: 'EMIRATES 500VA', flightNo: 'EK500',
-        dep: 'OMDB', depName: 'Dubai International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 1042, blockTime: '02h 50m',
-        cruiseFL: 'FL390', rankTag: 'A380 Type Rated • Super', estFuelKg: 34500,
-        waypoints: 'OMDB SID LUDID M677 PASOV P574 BISET STAR VABB'
-      },
-      {
-        id: 'va-6', type: 'va', airline: 'Emirates Virtual', code: 'UAE', callsign: 'EMIRATES 001VA', flightNo: 'EK001',
-        dep: 'OMDB', depName: 'Dubai International', arr: 'EGLL', arrName: 'London Heathrow',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 2968, blockTime: '07h 25m',
-        cruiseFL: 'FL380 / FL400', rankTag: 'Flagship A380 Roster', estFuelKg: 91200,
-        waypoints: 'OMDB SID DAVMO UL223 UMH UL125 ETUBA UL620 REDFA UL980 LOGAN EGLL'
-      },
-      {
-        id: 'va-7', type: 'va', airline: 'Qatar Virtual', code: 'QTR', callsign: 'QATARI 920VA', flightNo: 'QR920',
-        dep: 'OTHH', depName: 'Doha Hamad International', arr: 'NZAA', arrName: 'Auckland International',
-        aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7848, blockTime: '16h 25m',
-        cruiseFL: 'FL350 / FL390', rankTag: 'Ultra Long Haul Command', estFuelKg: 132000,
-        waypoints: 'OTHH SID DAVMO P574 BISET L894 PUT B469 PKP A576 SY B578 AA NZAA'
-      },
-      {
-        id: 'va-8', type: 'va', airline: 'Lufthansa Virtual', code: 'DLH', callsign: 'LUFTHANSA 756VA', flightNo: 'LH756',
-        dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji',
-        aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 3550, blockTime: '08h 15m',
-        cruiseFL: 'FL350 / FL370', rankTag: 'Queen of the Skies Division', estFuelKg: 89400,
-        waypoints: 'EDDF SID NOMBO Y161 SUBEN UL605 BULEN UP975 EZS UL125 DASIS P574 VABB'
-      }
+      { id: 'va-1', type: 'va', airline: 'Air India Virtual', code: 'AIC', callsign: 'AIRINDIA 101VA', flightNo: 'AI101', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6364, blockTime: '14h 25m', cruiseFL: 'FL340 / FL360', rankTag: 'Senior Captain • Ultra Long Haul', estFuelKg: 118500, waypoints: 'VIDP SID INTIL M890 ASARI N644 LEGIN UP652 PENOR NAT-B KJFK' },
+      { id: 'va-2', type: 'va', airline: 'Air India Virtual', code: 'AIC', callsign: 'AIRINDIA 131VA', flightNo: 'AI131', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 3896, blockTime: '09h 10m', cruiseFL: 'FL380', rankTag: 'Long Haul Division', estFuelKg: 54200, waypoints: 'VABB SID ANOLI P574 TOTOX UL223 DASIS UL602 RKN UL980 LOGAN EGLL' },
+      { id: 'va-3', type: 'va', airline: 'IndiGo Virtual', code: 'IGO', callsign: 'IFLY 1401VA', flightNo: '6E1401', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'OMDB', arrName: 'Dubai International', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL360', rankTag: 'First Officer • Intl Short Haul', estFuelKg: 9400, waypoints: 'VABB SID BBB P574 TOTOX P574 SOLUD STAR OMDB' },
+      { id: 'va-4', type: 'va', airline: 'IndiGo Virtual', code: 'IGO', callsign: 'IFLY 2134VA', flightNo: '6E2134', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 614, blockTime: '02h 05m', cruiseFL: 'FL350', rankTag: 'Cadet / Trunk Domestic', estFuelKg: 5850, waypoints: 'VIDP SID IGINO Q12 PRATAP G452 SG STAR VABB' },
+      { id: 'va-5', type: 'va', airline: 'Emirates Virtual', code: 'UAE', callsign: 'EMIRATES 500VA', flightNo: 'EK500', dep: 'OMDB', depName: 'Dubai International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 1042, blockTime: '02h 50m', cruiseFL: 'FL390', rankTag: 'A380 Type Rated • Super', estFuelKg: 34500, waypoints: 'OMDB SID LUDID M677 PASOV P574 BISET STAR VABB' },
+      { id: 'va-6', type: 'va', airline: 'Emirates Virtual', code: 'UAE', callsign: 'EMIRATES 001VA', flightNo: 'EK001', dep: 'OMDB', depName: 'Dubai International', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 2968, blockTime: '07h 25m', cruiseFL: 'FL380 / FL400', rankTag: 'Flagship A380 Roster', estFuelKg: 91200, waypoints: 'OMDB SID DAVMO UL223 UMH UL125 ETUBA UL620 REDFA UL980 LOGAN EGLL' },
+      { id: 'va-7', type: 'va', airline: 'Qatar Virtual', code: 'QTR', callsign: 'QATARI 920VA', flightNo: 'QR920', dep: 'OTHH', depName: 'Doha Hamad International', arr: 'NZAA', arrName: 'Auckland International', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7848, blockTime: '16h 20m', cruiseFL: 'FL350 / FL390', rankTag: 'Worldliner Ultra Long Haul', estFuelKg: 148000, waypoints: 'OTHH SID DAVUS M430 BONAN P574 DPN L507 SURGA STAR NZAA' },
+      { id: 'va-8', type: 'va', airline: 'Lufthansa Virtual', code: 'DLH', callsign: 'LUFTHANSA 756VA', flightNo: 'LH756', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 3550, blockTime: '08h 15m', cruiseFL: 'FL350 / FL370', rankTag: 'Queen of the Skies Division', estFuelKg: 89400, waypoints: 'EDDF SID NOMBO Y161 SUBEN UL605 BULEN UP975 EZS UL125 DASIS P574 VABB' }
     ];
 
-    /**
-     * 32 World's Most Famous, Busiest & Ultra-Long-Haul Real-World Airline Routes
-     * (Strictly using aircraft present in Infinite Flight & IF Flight Deck fleet)
-     */
+    // 32 Real-World Busiest & Ultra-Long-Haul Routes (Strictly Infinite Flight Aircrafts Only!)
     const REAL_WORLD_ROUTES = [
-      // --- ULTRA-LONG-HAUL FLAGSHIP ROUTES ---
-      {
-        id: 'rw-1', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 23', flightNo: 'SQ23',
-        dep: 'KJFK', depName: 'New York JFK Intl', arr: 'WSSS', arrName: 'Singapore Changi',
-        aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 8287, blockTime: '18h 30m',
-        cruiseFL: 'FL350 / FL390', rankTag: 'World Longest Nonstop • Polar/Atlantic', estFuelKg: 106500,
-        waypoints: 'KJFK MERIT DCT PUT J581 ENE DCT YHZ NAT-D 58N020W 62N010E BIKEN L894 PUT WSSS'
-      },
-      {
-        id: 'rw-2', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 920', flightNo: 'QR920',
-        dep: 'OTHH', depName: 'Doha Hamad International', arr: 'NZAA', arrName: 'Auckland International',
-        aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7848, blockTime: '16h 25m',
-        cruiseFL: 'FL350 / FL390', rankTag: 'Ultra-Long-Haul Worldliner', estFuelKg: 134000,
-        waypoints: 'OTHH DAVMO P574 BISET L894 PUT B469 PKP A576 SY B578 AA NZAA'
-      },
-      {
-        id: 'rw-3', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 173', flightNo: 'AI173',
-        dep: 'VOBL', depName: 'Bengaluru Kempegowda', arr: 'KSFO', arrName: 'San Francisco Intl',
-        aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7561, blockTime: '16h 15m',
-        cruiseFL: 'FL340 / FL380', rankTag: 'Trans-Pacific Ultra-Long-Haul', estFuelKg: 131500,
-        waypoints: 'VOBL GUNIM L894 BKK A1 HKG A1 TYO R220 SYA R580 ENI KSFO'
-      },
-      {
-        id: 'rw-4', type: 'rw', airline: 'Air New Zealand', code: 'ANZ', callsign: 'NEW ZEALAND 1', flightNo: 'NZ1',
-        dep: 'NZAA', depName: 'Auckland International', arr: 'KJFK', arrName: 'New York JFK Intl',
-        aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 7672, blockTime: '16h 10m',
-        cruiseFL: 'FL350 / FL390', rankTag: 'Pacific-US Flagship Nonstop', estFuelKg: 98500,
-        waypoints: 'NZAA AA A579 PPG B577 HNL R465 LAX J146 HBU J107 RBV KJFK'
-      },
-      {
-        id: 'rw-5', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 215', flightNo: 'EK215',
-        dep: 'OMDB', depName: 'Dubai International', arr: 'KLAX', arrName: 'Los Angeles Intl',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 7246, blockTime: '16h 05m',
-        cruiseFL: 'FL350 / FL390', rankTag: 'A380 Polar Ultra-Long-Haul', estFuelKg: 218000,
-        waypoints: 'OMDB DAVMO UL223 UMH N644 LEGIN 82N020E 85N090W YEG J515 SEA J1 KLAX'
-      },
-      {
-        id: 'rw-6', type: 'rw', airline: 'Cathay Pacific', code: 'CPA', callsign: 'CATHAY 888', flightNo: 'CX888',
-        dep: 'VHHH', depName: 'Hong Kong Chek Lap Kok', arr: 'CYYZ', arrName: 'Toronto Pearson Intl',
-        aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 6789, blockTime: '15h 10m',
-        cruiseFL: 'FL350 / FL390', rankTag: 'Trans-Polar Flagship A35K', estFuelKg: 112000,
-        waypoints: 'VHHH BEKOL A461 YIN G212 HRB B332 SIBER 82N140W YZF J517 YYZ CYYZ'
-      },
-      {
-        id: 'rw-7', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 11', flightNo: 'QF11',
-        dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'KLAX', arrName: 'Los Angeles Intl',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6507, blockTime: '13h 50m',
-        cruiseFL: 'FL360 / FL380', rankTag: 'Trans-Pacific A380 Classic', estFuelKg: 184000,
-        waypoints: 'YSSY SY B450 NAN B577 HNL R464 SXC KLAX'
-      },
-      {
-        id: 'rw-8', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 101', flightNo: 'AI101',
-        dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'KJFK', arrName: 'New York JFK Intl',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6364, blockTime: '14h 35m',
-        cruiseFL: 'FL340 / FL360', rankTag: 'Daily Nonstop • Polar/Atlantic', estFuelKg: 121000,
-        waypoints: 'VIDP INTIL M890 ASARI N644 LEGIN UP652 PENOR NAT-C KJFK'
-      },
-      {
-        id: 'rw-9', type: 'rw', airline: 'Korean Air', code: 'KAL', callsign: 'KOREAN AIR 81', flightNo: 'KE081',
-        dep: 'RKSI', depName: 'Seoul Incheon Intl', arr: 'KJFK', arrName: 'New York JFK Intl',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 5995, blockTime: '14h 05m',
-        cruiseFL: 'FL350 / FL390', rankTag: 'Trans-Pacific A380 Flagship', estFuelKg: 172000,
-        waypoints: 'RKSI EGOBA Y697 KAE G597 NIGOR R220 ANC J515 YEG J500 TVC KJFK'
-      },
-      {
-        id: 'rw-10', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 321', flightNo: 'SQ321',
-        dep: 'EGLL', depName: 'London Heathrow', arr: 'WSSS', arrName: 'Singapore Changi',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 5875, blockTime: '13h 05m',
-        cruiseFL: 'FL350 / FL390', rankTag: 'Kangaroo / Silk Trunk', estFuelKg: 158000,
-        waypoints: 'EGLL CLN UL620 ARNEM UL603 TESGA UL605 BULEN N644 LEMOD P628 VPL WSSS'
-      },
-      {
-        id: 'rw-11', type: 'rw', airline: 'China Southern', code: 'CSN', callsign: 'CHINA SOUTHERN 327', flightNo: 'CZ327',
-        dep: 'ZGGG', depName: 'Guangzhou Baiyun Intl', arr: 'KLAX', arrName: 'Los Angeles Intl',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6278, blockTime: '13h 40m',
-        cruiseFL: 'FL350 / FL380', rankTag: 'Pearl River – US West Coast', estFuelKg: 178500,
-        waypoints: 'ZGGG P270 POU A470 HFE A593 DOVAR R220 SYA R580 ENI KLAX'
-      },
-      {
-        id: 'rw-12', type: 'rw', airline: 'EVA Air', code: 'EVA', callsign: 'EVA 12', flightNo: 'BR012',
-        dep: 'RCTP', depName: 'Taipei Taoyuan Intl', arr: 'KLAX', arrName: 'Los Angeles Intl',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5902, blockTime: '12h 15m',
-        cruiseFL: 'FL350 / FL370', rankTag: 'Trans-Pacific B77W Trunk', estFuelKg: 108500,
-        waypoints: 'RCTP ANPOG M750 MOLKA OTR11 SEALS R580 OAL KLAX'
-      },
-      {
-        id: 'rw-13', type: 'rw', airline: 'Air Canada', code: 'ACA', callsign: 'AIR CANADA 1', flightNo: 'AC001',
-        dep: 'CYYZ', depName: 'Toronto Pearson Intl', arr: 'RJTT', arrName: 'Tokyo Haneda',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5584, blockTime: '13h 20m',
-        cruiseFL: 'FL340 / FL360', rankTag: 'North Pacific Great Circle', estFuelKg: 105400,
-        waypoints: 'CYYZ YQT J500 YEG J515 ANC R220 NOGAL Y108 RJTT'
-      },
-      {
-        id: 'rw-14', type: 'rw', airline: 'Philippine Airlines', code: 'PAL', callsign: 'PHILIPPINE 102', flightNo: 'PR102',
-        dep: 'RPLL', depName: 'Manila Ninoy Aquino Intl', arr: 'KLAX', arrName: 'Los Angeles Intl',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6347, blockTime: '13h 10m',
-        cruiseFL: 'FL350 / FL370', rankTag: 'Manila – California Nonstop', estFuelKg: 116800,
-        waypoints: 'RPLL JOM A590 GURAG OTR11 SEALS R580 ENI KLAX'
-      },
-      {
-        id: 'rw-15', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 43', flightNo: 'JL043',
-        dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'EGLL', arrName: 'London Heathrow',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5185, blockTime: '13h 55m',
-        cruiseFL: 'FL340 / FL380', rankTag: 'Polar Europe – Japan Flagship', estFuelKg: 113000,
-        waypoints: 'RJTT SYE R220 ANC 80N090W 75N00W ADN UP600 INPIP UN601 BPK EGLL'
-      },
-      {
-        id: 'rw-16', type: 'rw', airline: 'Thai Airways', code: 'THA', callsign: 'THAI 910', flightNo: 'TG910',
-        dep: 'VTBS', depName: 'Bangkok Suvarnabhumi', arr: 'EGLL', arrName: 'London Heathrow',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5148, blockTime: '12h 25m',
-        cruiseFL: 'FL340 / FL380', rankTag: 'Southeast Asia – UK Trunk', estFuelKg: 102500,
-        waypoints: 'VTBS LIMLA P646 BBN L507 CEA R460 LLK M890 ASARI UL125 REDFA UL980 LOGAN EGLL'
-      },
-
-      // --- WORLD'S BUSIEST TRUNK & INTERCONTINENTAL ROUTES ---
-      {
-        id: 'rw-17', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 117', flightNo: 'BA117',
-        dep: 'EGLL', depName: 'London Heathrow', arr: 'KJFK', arrName: 'New York JFK Intl',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 2999, blockTime: '07h 45m',
-        cruiseFL: 'FL360 / FL380', rankTag: 'World Busiest Long-Haul Corridor', estFuelKg: 49200,
-        waypoints: 'EGLL CPT UL9 KENET UN14 BAKUR DOGAL 54N020W 53N030W 50N040W LOGSU KJFK'
-      },
-      {
-        id: 'rw-18', type: 'rw', airline: 'Air France', code: 'AFR', callsign: 'AIRFRANS 006', flightNo: 'AF006',
-        dep: 'LFPG', depName: 'Paris Charles de Gaulle', arr: 'KJFK', arrName: 'New York JFK Intl',
-        aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 3151, blockTime: '08h 05m',
-        cruiseFL: 'FL350 / FL370', rankTag: 'Paris – New York Flagship', estFuelKg: 51800,
-        waypoints: 'LFPG EVX UT300 SENLO UN502JSY UN160 LND NAT-B 52N030W TOPPS KJFK'
-      },
-      {
-        id: 'rw-19', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 139', flightNo: 'BA139',
-        dep: 'EGLL', depName: 'London Heathrow', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji',
-        aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 3896, blockTime: '09h 05m',
-        cruiseFL: 'FL370 / FL390', rankTag: 'Daily Scheduled Flagship', estFuelKg: 53800,
-        waypoints: 'EGLL DVR UL9 KONAN UL607 AMASI UM747 VADEN UL125 DASIS P574 VABB'
-      },
-      {
-        id: 'rw-20', type: 'rw', airline: 'Lufthansa', code: 'DLH', callsign: 'LUFTHANSA 756', flightNo: 'LH756',
-        dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji',
-        aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 3550, blockTime: '08h 10m',
-        cruiseFL: 'FL350 / FL370', rankTag: 'Scheduled B747-8 Trunk', estFuelKg: 88900,
-        waypoints: 'EDDF NOMBO Y161 SUBEN UL605 BULEN UP975 EZS UL125 DASIS P574 VABB'
-      },
-      {
-        id: 'rw-21', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 500', flightNo: 'EK500',
-        dep: 'OMDB', depName: 'Dubai International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 1042, blockTime: '02h 55m',
-        cruiseFL: 'FL390', rankTag: 'Busiest India–UAE A380 Trunk', estFuelKg: 35000,
-        waypoints: 'OMDB LUDID M677 PASOV P574 BISET VABB'
-      },
-      {
-        id: 'rw-22', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 570', flightNo: 'QR570',
-        dep: 'OTHH', depName: 'Doha Hamad International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji',
-        aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1236, blockTime: '03h 15m',
-        cruiseFL: 'FL370 / FL390', rankTag: 'Doha – Mumbai High-Density', estFuelKg: 19400,
-        waypoints: 'OTHH DAVMO M677 PASOV P574 BISET VABB'
-      },
-      {
-        id: 'rw-23', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 401', flightNo: 'DL401',
-        dep: 'KJFK', depName: 'New York JFK Intl', arr: 'KLAX', arrName: 'Los Angeles Intl',
-        aircraftIcao: 'B763', aircraftName: 'Boeing 767-300ER', distanceNm: 2144, blockTime: '05h 55m',
-        cruiseFL: 'FL340 / FL360', rankTag: 'US Transcontinental Flagship', estFuelKg: 27400,
-        waypoints: 'KJFK RBV J230 AIR J80 MCI J24 SLN J146 HBU J107 HEC KLAX'
-      },
-      {
-        id: 'rw-24', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 1', flightNo: 'QF1',
-        dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'WSSS', arrName: 'Singapore Changi',
-        aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 3401, blockTime: '08h 10m',
-        cruiseFL: 'FL360 / FL380', rankTag: 'Kangaroo Route Leg 1', estFuelKg: 96500,
-        waypoints: 'YSSY RIC H76 PKS J251 AS A464 BLI M774 SJ WSSS'
-      },
-      {
-        id: 'rw-25', type: 'rw', airline: 'All Nippon Airways', code: 'ANA', callsign: 'ALL NIPPON 847', flightNo: 'NH847',
-        dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'VTBS', arrName: 'Bangkok Suvarnabhumi',
-        aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 2486, blockTime: '06h 25m',
-        cruiseFL: 'FL360 / FL380', rankTag: 'Japan – Thailand Busy Trunk', estFuelKg: 34200,
-        waypoints: 'RJTT HYE Y20 KAGIS A1 DRAKE R474 BKK VTBS'
-      },
-      {
-        id: 'rw-26', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 856', flightNo: 'SQ856',
-        dep: 'WSSS', depName: 'Singapore Changi', arr: 'VHHH', arrName: 'Hong Kong Chek Lap Kok',
-        aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1384, blockTime: '03h 50m',
-        cruiseFL: 'FL390', rankTag: 'Asia Hub-to-Hub High Frequency', estFuelKg: 21500,
-        waypoints: 'WSSS VMR M771 DUDIS A1 CH VHHH'
-      },
-      {
-        id: 'rw-27', type: 'rw', airline: 'Cathay Pacific', code: 'CPA', callsign: 'CATHAY 418', flightNo: 'CX418',
-        dep: 'VHHH', depName: 'Hong Kong Chek Lap Kok', arr: 'RKSI', arrName: 'Seoul Incheon Intl',
-        aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 1117, blockTime: '03h 25m',
-        cruiseFL: 'FL370', rankTag: 'East Asia Busiest Corridor', estFuelKg: 17800,
-        waypoints: 'VHHH ELATO A1 APU B576 CJU Y711 OLMEN RKSI'
-      },
-      {
-        id: 'rw-28', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 2012', flightNo: '6E2012',
-        dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji',
-        aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 614, blockTime: '02h 05m',
-        cruiseFL: 'FL350 / FL360', rankTag: 'World Top 5 Busiest Domestic', estFuelKg: 5650,
-        waypoints: 'VIDP IGINO Q12 PRATAP G452 SG VABB'
-      },
-      {
-        id: 'rw-29', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 803', flightNo: 'AI803',
-        dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VOBL', arrName: 'Bengaluru Kempegowda',
-        aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 920, blockTime: '02h 45m',
-        cruiseFL: 'FL370', rankTag: 'India North–South Metro Trunk', estFuelKg: 8200,
-        waypoints: 'VIDP ALI G452 BPL W20 NNP Q11 BIA VOBL'
-      },
-      {
-        id: 'rw-30', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 1051', flightNo: '6E1051',
-        dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'WSSS', arrName: 'Singapore Changi',
-        aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 2116, blockTime: '05h 35m',
-        cruiseFL: 'FL350 / FL370', rankTag: 'A321neo Medium-Long Intl', estFuelKg: 18400,
-        waypoints: 'VABB BBB W15 BBI P628 VPL WSSS'
-      },
-      {
-        id: 'rw-31', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 1075', flightNo: '6E1075',
-        dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'VTSP', arrName: 'Phuket International',
-        aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 1620, blockTime: '04h 25m',
-        cruiseFL: 'FL350', rankTag: 'Popular Holiday Leisure Route', estFuelKg: 13900,
-        waypoints: 'VABB BBB W15 BBI P628 IGREX L515 PUT VTSP'
-      },
-      {
-        id: 'rw-32', type: 'rw', airline: 'FedEx Express', code: 'FDX', callsign: 'FEDEX 5012', flightNo: 'FX5012',
-        dep: 'VHHH', depName: 'Hong Kong Chek Lap Kok', arr: 'KJFK', arrName: 'New York JFK Intl',
-        aircraftIcao: 'B77F', aircraftName: 'Boeing 777F Freighter', distanceNm: 7004, blockTime: '15h 15m',
-        cruiseFL: 'FL330 / FL370', rankTag: 'Global Heavy Cargo Express', estFuelKg: 126000,
-        waypoints: 'VHHH BEKOL A461 YIN G212 HRB B332 SIBER 82N140W YZF J500 TVC KJFK'
-      }
+      { id: 'rw-1', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 23', flightNo: 'SQ23', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 8285, blockTime: '18h 40m', cruiseFL: 'FL370 / FL410', rankTag: 'World Longest Nonstop • A359', estFuelKg: 106500, waypoints: 'KJFK BETTE N305A ELSIR NAT-D GISTI L507 VPL WSSS' },
+      { id: 'rw-2', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 920', flightNo: 'QR920', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'NZAA', arrName: 'Auckland Intl', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7848, blockTime: '16h 20m', cruiseFL: 'FL350 / FL390', rankTag: 'Ultra Long Haul • 777-200LR', estFuelKg: 148000, waypoints: 'OTHH ALVEN M430 NOBAT P574 MABTA L759 SURGA NZAA' },
+      { id: 'rw-3', type: 'rw', airline: 'Air New Zealand', code: 'ANZ', callsign: 'NEW ZEALAND 1', flightNo: 'NZ001', dep: 'NZAA', depName: 'Auckland Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 7672, blockTime: '16h 15m', cruiseFL: 'FL370 / FL410', rankTag: 'Flagship Dreamliner ULH', estFuelKg: 96500, waypoints: 'NZAA DOVOT A579 PPG B454 SJC J146 JFK KJFK' },
+      { id: 'rw-4', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 173', flightNo: 'AI173', dep: 'VOBL', depName: 'Bengaluru Kempegowda', arr: 'KSFO', arrName: 'San Francisco Intl', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7560, blockTime: '16h 05m', cruiseFL: 'FL340 / FL380', rankTag: 'Polar / Pacific Ultra Long Haul', estFuelKg: 143000, waypoints: 'VOBL GUNIM P762 BKK R200 GOC OTR11 PACOTS KSFO' },
+      { id: 'rw-5', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 215', flightNo: 'EK215', dep: 'OMDB', depName: 'Dubai International', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 7246, blockTime: '16h 00m', cruiseFL: 'FL360 / FL400', rankTag: 'Polar A380 Super Flagship', estFuelKg: 215000, waypoints: 'OMDB IMPED N318 LARIK M890 POLAR-1 YEG J500 LAX KLAX' },
+      { id: 'rw-6', type: 'rw', airline: 'FedEx Express', code: 'FDX', callsign: 'FEDEX 5012', flightNo: 'FX5012', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77F', aircraftName: 'Boeing 777F Freighter', distanceNm: 7004, blockTime: '15h 10m', cruiseFL: 'FL330 / FL370', rankTag: 'Global Express Freighter 777F', estFuelKg: 132000, waypoints: 'VHHH OCEAN V3 ENVAR M750 KAGIS NOPAC ANC J502 JFK KJFK' },
+      { id: 'rw-7', type: 'rw', airline: 'Cathay Pacific', code: 'CPA', callsign: 'CATHAY 888', flightNo: 'CX888', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'CYYZ', arrName: 'Toronto Pearson', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 6786, blockTime: '14h 50m', cruiseFL: 'FL370 / FL410', rankTag: 'A350-1000 Polar Flagship', estFuelKg: 112000, waypoints: 'VHHH OCEAN V3 ENVAR M750 KAGIS NOPAC YVR J500 YYZ CYYZ' },
+      { id: 'rw-8', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 11', flightNo: 'QF011', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6507, blockTime: '13h 50m', cruiseFL: 'FL370 / FL410', rankTag: 'Transpacific A380 Classic', estFuelKg: 185000, waypoints: 'YSSY ENTRA B578 NAN A579 HNL R464 SXC KLAX' },
+      { id: 'rw-9', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 101', flightNo: 'AI101', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6364, blockTime: '14h 35m', cruiseFL: 'FL340 / FL360', rankTag: 'Daily Nonstop • 777-300ER', estFuelKg: 121000, waypoints: 'VIDP INTIL M890 ASARI N644 LEGIN UP652 PENOR NAT-C KJFK' },
+      { id: 'rw-10', type: 'rw', airline: 'Philippine Airlines', code: 'PAL', callsign: 'PHILIPPINE 102', flightNo: 'PR102', dep: 'RPLL', depName: 'Manila Ninoy Aquino', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6347, blockTime: '13h 05m', cruiseFL: 'FL350 / FL390', rankTag: 'Transpacific Flagship 777W', estFuelKg: 118000, waypoints: 'RPLL JOMAL A590 PUGER R584 HNL R464 SXC KLAX' },
+      { id: 'rw-11', type: 'rw', airline: 'China Southern', code: 'CSN', callsign: 'CHINA SOUTHERN 327', flightNo: 'CZ327', dep: 'ZGGG', depName: 'Guangzhou Baiyun', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6278, blockTime: '13h 10m', cruiseFL: 'FL370 / FL390', rankTag: 'Pearl River A380 Long Haul', estFuelKg: 178000, waypoints: 'ZGGG P270 DOTMI A470 TEPAP OTR11 PACOTS LAX KLAX' },
+      { id: 'rw-12', type: 'rw', airline: 'Korean Air', code: 'KAL', callsign: 'KOREANAIR 81', flightNo: 'KE081', dep: 'RKSI', depName: 'Seoul Incheon', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6002, blockTime: '14h 00m', cruiseFL: 'FL370 / FL410', rankTag: 'Transpacific A380 Service', estFuelKg: 172000, waypoints: 'RKSI OLMEN G597 LANAT OTR5 ANC J502 YYZ J546 JFK KJFK' },
+      { id: 'rw-13', type: 'rw', airline: 'EVA Air', code: 'EVA', callsign: 'EVA 12', flightNo: 'BR012', dep: 'RCTP', depName: 'Taipei Taoyuan', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5895, blockTime: '11h 45m', cruiseFL: 'FL350 / FL390', rankTag: 'Daily Pacific 777-300ER', estFuelKg: 112000, waypoints: 'RCTP ANPOG M750 MOLKA OTR11 PACOTS SFO J1 LAX KLAX' },
+      { id: 'rw-14', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 321', flightNo: 'SQ321', dep: 'EGLL', depName: 'London Heathrow', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 5875, blockTime: '13h 05m', cruiseFL: 'FL350 / FL390', rankTag: 'Kangaroo / Silk Trunk', estFuelKg: 158000, waypoints: 'EGLL CLN UL620 ARNEM UL603 TESGA UL605 BULEN N644 LEMOD P628 VPL WSSS' },
+      { id: 'rw-15', type: 'rw', airline: 'Air Canada', code: 'ACA', callsign: 'AIR CANADA 1', flightNo: 'AC001', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5576, blockTime: '13h 25m', cruiseFL: 'FL340 / FL380', rankTag: 'Polar 777-300ER Corridor', estFuelKg: 108000, waypoints: 'CYYZ DUKPA J500 YEG NCA20 BRW R220 GOC Y108 CREAM RJTT' },
+      { id: 'rw-16', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 43', flightNo: 'JL043', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5185, blockTime: '13h 55m', cruiseFL: 'FL340 / FL380', rankTag: 'Arctic / Polar Europe Link', estFuelKg: 112500, waypoints: 'RJTT SEKIY Y108 GOC R220 ANC POLAR-2 BIKF UP60 LOGAN EGLL' },
+      { id: 'rw-17', type: 'rw', airline: 'Thai Airways', code: 'THA', callsign: 'THAI 910', flightNo: 'TG910', dep: 'VTBS', depName: 'Bangkok Suvarnabhumi', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5152, blockTime: '12h 25m', cruiseFL: 'FL360 / FL380', rankTag: 'Southeast Asia–UK Trunk', estFuelKg: 104000, waypoints: 'VTBS BETNO L507 CEA R460 LLK M890 RKN UL980 LOGAN EGLL' },
+      { id: 'rw-18', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 837', flightNo: 'UA837', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'RJAA', arrName: 'Tokyo Narita', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 4442, blockTime: '11h 10m', cruiseFL: 'FL340 / FL380', rankTag: 'Pacific Gateway 777-300ER', estFuelKg: 94000, waypoints: 'KSFO PORTE ENI G215 SHEMYA OTR5 CVC RJAA' },
+      { id: 'rw-19', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 139', flightNo: 'BA139', dep: 'EGLL', depName: 'London Heathrow', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 3896, blockTime: '09h 05m', cruiseFL: 'FL370 / FL390', rankTag: 'Daily Scheduled Flagship', estFuelKg: 53800, waypoints: 'EGLL DVR UL9 KONAN UL607 AMASI UM747 VADEN UL125 DASIS P574 VABB' },
+      { id: 'rw-20', type: 'rw', airline: 'Lufthansa', code: 'DLH', callsign: 'LUFTHANSA 756', flightNo: 'LH756', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 3550, blockTime: '08h 10m', cruiseFL: 'FL350 / FL370', rankTag: 'Scheduled B747-8 Trunk', estFuelKg: 88900, waypoints: 'EDDF NOMBO Y161 SUBEN UL605 BULEN UP975 EZS UL125 DASIS P574 VABB' },
+      { id: 'rw-21', type: 'rw', airline: 'Air France', code: 'AFR', callsign: 'AIRFRANS 6', flightNo: 'AF006', dep: 'LFPG', depName: 'Paris Charles de Gaulle', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 3151, blockTime: '08h 15m', cruiseFL: 'FL360 / FL380', rankTag: 'Transatlantic Core Trunk', estFuelKg: 56000, waypoints: 'LFPG EVX UT300 RESMI UN514 DINIM NAT-B EBONY KJFK' },
+      { id: 'rw-22', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 117', flightNo: 'BA117', dep: 'EGLL', depName: 'London Heathrow', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 2999, blockTime: '07h 45m', cruiseFL: 'FL360 / FL380', rankTag: 'World Busiest Transatlantic', estFuelKg: 49200, waypoints: 'EGLL CPT UL9 KENET UN14 BAKUR DOGAL 54N020W 53N030W 50N040W LOGSU KJFK' },
+      { id: 'rw-23', type: 'rw', airline: 'All Nippon Airways', code: 'ANA', callsign: 'ALL NIPPON 847', flightNo: 'NH847', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'VTBS', arrName: 'Bangkok Suvarnabhumi', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 2486, blockTime: '06h 30m', cruiseFL: 'FL380', rankTag: 'East Asia–ASEAN Dreamliner', estFuelKg: 35000, waypoints: 'RJTT SEKIY Y20 KAGIS A1 APU M750 BKK VTBS' },
+      { id: 'rw-24', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 401', flightNo: 'DL401', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B763', aircraftName: 'Boeing 767-300ER', distanceNm: 2144, blockTime: '05h 55m', cruiseFL: 'FL340 / FL360', rankTag: 'US Transcontinental Flagship', estFuelKg: 27400, waypoints: 'KJFK RBV J230 AIR J80 MCI J24 SLN J146 HBU J107 HEC KLAX' },
+      { id: 'rw-25', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 1051', flightNo: '6E1051', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 2116, blockTime: '05h 25m', cruiseFL: 'FL370', rankTag: 'A321neo Intl Medium Haul', estFuelKg: 14500, waypoints: 'VABB TELEM P762 BBI P628 IGREX L507 VPL WSSS' },
+      { id: 'rw-26', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 1075', flightNo: '6E1075', dep: 'VOBL', depName: 'Bengaluru Kempegowda', arr: 'VTSP', arrName: 'Phuket International', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 1412, blockTime: '03h 45m', cruiseFL: 'FL370', rankTag: 'Bay of Bengal Leisure Shuttle', estFuelKg: 9800, waypoints: 'VOBL GUNIM P762 PPB L507 PUT VTSP' },
+      { id: 'rw-27', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 856', flightNo: 'SQ856', dep: 'WSSS', depName: 'Singapore Changi', arr: 'VHHH', arrName: 'Hong Kong Intl', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1384, blockTime: '03h 50m', cruiseFL: 'FL390', rankTag: 'Asia Pacific Premier Corridor', estFuelKg: 22500, waypoints: 'WSSS TOMAN L625 AKMON M771 DOSUT VHHH' },
+      { id: 'rw-28', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 570', flightNo: 'QR570', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1236, blockTime: '03h 20m', cruiseFL: 'FL390', rankTag: 'Gulf–India 787-10 Trunk', estFuelKg: 20500, waypoints: 'OTHH ALVEN M430 KIVEL P574 BISET VABB' },
+      { id: 'rw-29', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 500', flightNo: 'EK500', dep: 'OMDB', depName: 'Dubai International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL390', rankTag: 'Busiest A380 Gulf Shuttle', estFuelKg: 35000, waypoints: 'OMDB LUDID M677 PASOV P574 BISET VABB' },
+      { id: 'rw-30', type: 'rw', airline: 'Air India Express', code: 'AXB', callsign: 'EXPRESS INDIA 247', flightNo: 'IX247', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'OMDB', arrName: 'Dubai International', aircraftIcao: 'B38M', aircraftName: 'Boeing 737-8 MAX', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL360', rankTag: '737-8 MAX Gulf Express', estFuelKg: 7800, waypoints: 'VABB BBB P574 TOTOX P574 SOLUD OMDB' },
+      { id: 'rw-31', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 2012', flightNo: '6E2012', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 614, blockTime: '02h 05m', cruiseFL: 'FL360', rankTag: 'World Top-5 Busiest Domestic', estFuelKg: 5400, waypoints: 'VIDP BIKEN A791 PRA W10N POPET VABB' },
+      { id: 'rw-32', type: 'rw', airline: 'Cathay Pacific', code: 'CPA', callsign: 'CATHAY 450', flightNo: 'CX450', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'RCTP', arrName: 'Taipei Taoyuan', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 435, blockTime: '01h 35m', cruiseFL: 'FL350', rankTag: 'World Busiest Intl Corridor', estFuelKg: 9200, waypoints: 'VHHH OCEAN V3 ENVAR M750 TONGA RCTP' }
     ];
 
     function updateZuluClock() {
@@ -2779,6 +2288,7 @@
     setInterval(updateZuluClock, 15000);
     updateZuluClock();
 
+    // Instant Vector Fallback (Shown only while real photo loads)
     function buildLiveryVectorSVG(ac, liveryIdx) {
       const liv = ac.liveries[liveryIdx % ac.liveries.length] || ac.liveries[0];
       const isFighter = ac.airframe.body === 'fighter';
@@ -2844,34 +2354,19 @@
 
     function renderAircraftVisualHTML(ac, viewIdx, extraClass = 'w-full h-full object-cover', imgId = '') {
       const photoUrl = getRealPhotoForSlot(ac, viewIdx);
-      const fallbackSvg = buildLiveryVectorSVG(ac, viewIdx);
 
       return `
-        <div class="relative w-full h-full overflow-hidden bg-[#0a1324]">
-          <div class="w-full h-full">${fallbackSvg}</div>
-          ${photoUrl ? `
-            <img
-              ${imgId ? `id="${imgId}"` : ''}
-              src="${photoUrl}"
-              alt="${ac.name} Real Photo ${viewIdx + 1}"
-              loading="lazy"
-              referrerpolicy="no-referrer"
-              onload="this.style.opacity='1'"
-              onerror="this.style.opacity='0'"
-              style="opacity:0; transition: opacity 0.25s ease-out;"
-              class="absolute inset-0 ${extraClass}"
-            />
-          ` : `
-            <img
-              ${imgId ? `id="${imgId}"` : ''}
-              src=""
-              alt="${ac.name}"
-              onload="if(this.src) this.style.opacity='1'"
-              onerror="this.style.opacity='0'"
-              style="opacity:0; transition: opacity 0.25s ease-out;"
-              class="absolute inset-0 ${extraClass}"
-            />
-          `}
+        <div class="relative w-full h-full overflow-hidden bg-[#0a1324] flex items-center justify-center">
+          <img
+            ${imgId ? `id="${imgId}"` : ''}
+            src="${photoUrl || ''}"
+            alt="${ac.name} Real Photo ${viewIdx + 1}"
+            referrerpolicy="no-referrer"
+            onload="if(this.getAttribute('src')) this.style.opacity='1'"
+            onerror="this.style.opacity='0'"
+            style="opacity:${photoUrl ? '1' : '0'}; transition: opacity 0.2s ease-out;"
+            class="${extraClass}"
+          />
         </div>
       `;
     }
@@ -2931,6 +2426,7 @@
       renderAircraftList();
     }
 
+    // Zero-Flicker Favorite Star Toggle (Updates only the star SVG, never reloads card image!)
     function toggleFavorite(id, event) {
       if (event) event.stopPropagation();
       const adding = !favorites.includes(id);
@@ -2942,20 +2438,16 @@
       playCockpitSfx(adding ? 'switch_on' : 'switch_off');
       localStorage.setItem('if_fleet_favs_v3', JSON.stringify(favorites));
       updateFavHeaderUI();
-      renderCategoryPills();
 
-      if (selectedCategory === 'Favorites') {
-        renderAircraftList();
-      } else {
-        const starSvg = document.getElementById(`fav-star-${id}`);
-        if (starSvg) {
-          starSvg.setAttribute(
-            'class',
-            `w-4 h-4 ${adding ? 'text-amber-400 fill-amber-400' : 'text-slate-300'}`
-          );
-        }
+      const cardStar = document.getElementById(`card-star-svg-${id}`);
+      if (cardStar) {
+        cardStar.setAttribute('class', `w-4 h-4 ${adding ? 'text-amber-400 fill-amber-400' : 'text-slate-300'}`);
       }
 
+      if (selectedCategory === 'Favorites') {
+        renderCategoryPills();
+        renderAircraftList();
+      }
       if (currentModalAircraftId === id) {
         updateModalFavButton(id);
       }
@@ -3001,6 +2493,7 @@
       return num.toLocaleString('en-US');
     }
 
+    // Render Main Aircraft Cards List
     function renderAircraftList() {
       const query = searchInput.value.trim().toLowerCase();
       const sortBy = document.getElementById('sort-select').value;
@@ -3075,7 +2568,7 @@
                   aria-label="Favorite Aircraft"
                   class="w-8 h-8 rounded-full bg-[#070d19]/90 border border-white/15 flex items-center justify-center"
                 >
-                  <svg id="fav-star-${ac.id}" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 ${isFav ? 'text-amber-400 fill-amber-400' : 'text-slate-300'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg id="card-star-svg-${ac.id}" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 ${isFav ? 'text-amber-400 fill-amber-400' : 'text-slate-300'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                   </svg>
                 </button>
@@ -3255,6 +2748,7 @@
           </button>
         </div>
 
+        <!-- 4 Real Photo Selector Bar -->
         <div class="px-4 pt-2.5">
           <div class="grid grid-cols-4 gap-1.5">
             <button id="modal-view-pill-0" onclick="selectModalView(0)" class="py-2 px-1.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-[10px] leading-tight text-center transition-colors">
@@ -3458,26 +2952,25 @@
       const ac = AIRCRAFT_FLEET.find(item => item.id === currentModalAircraftId);
       if (!ac) return;
 
-      document.getElementById('lightbox-counter').textContent = `PHOTO ${lightboxIndex + 1} / 4`;
-      document.getElementById('lightbox-view-label').textContent = VIEW_LABELS[lightboxIndex];
-      document.getElementById('lightbox-visual-container').innerHTML = renderAircraftVisualHTML(
-        ac,
-        lightboxIndex,
-        'max-h-full max-w-full object-contain'
-      );
-
-      document.getElementById('lightbox-tabs').innerHTML = VIEW_LABELS.map((label, idx) => `
-        <button
-          onclick="setLightboxIndex(${idx})"
-          class="py-2 px-1 rounded-xl text-[10px] font-bold transition-colors ${
-            idx === lightboxIndex
-              ? 'bg-sky-400 text-slate-950'
-              : 'bg-[#0e1624] text-slate-300 border border-[#1e2d42]'
-          }"
-        >
-          Photo ${idx + 1}
-        </button>
-      `).join('');
+      const container = document.getElementById('lightbox-visual-container');
+      container.innerHTML = [0, 1, 2, 3].map(idx => {
+        const photoUrl = getRealPhotoForSlot(ac, idx);
+        if (!photoUrl) return '';
+        return `
+          <div class="rounded-2xl overflow-hidden border border-[#1e2d42] bg-[#080f1d]">
+            <div class="px-3 py-1.5 bg-[#0b1220] border-b border-[#1e2d42] flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold text-sky-300">PHOTO ${idx + 1} / 4</span>
+              <span class="text-[10px] text-slate-400">${ac.icao}</span>
+            </div>
+            <img
+              src="${photoUrl}"
+              alt="${ac.name} Photo ${idx + 1}"
+              referrerpolicy="no-referrer"
+              class="w-full h-auto object-contain block"
+            />
+          </div>
+        `;
+      }).join('');
     }
 
     function stepLightbox(delta) {
@@ -3580,7 +3073,7 @@
           addVaBtn.classList.add('flex');
         }
         subtitle.textContent = 'VA & SIMBRIEF ROUTE DISPATCH';
-        badge.textContent = activeRouteMode === 'va' ? 'IFVARB / WAYPOINT VA' : '32 REAL-WORLD ROUTES';
+        badge.textContent = activeRouteMode === 'va' ? 'IFVARB / WAYPOINT VA' : 'REAL-WORLD + SIMBRIEF';
         btnRoutes.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-400/35 transition-colors relative';
         renderRouteAirlinePills();
         renderRoutesList();
@@ -3607,7 +3100,7 @@
 
     /**
      * =========================================================================
-     * EFB ONBOARD PERFORMANCE TOOL (OPT) + WORKING LIVE METAR ENGINE
+     * EFB ONBOARD PERFORMANCE TOOL (OPT) + AUTOMATIC LIVE METAR ENGINE
      * =========================================================================
      */
     function initPerformancePlanner() {
@@ -3624,7 +3117,7 @@
       apSelect.value = 'VABB';
 
       onPerfAircraftChange(false);
-      onPerfAirportChange(false);
+      onPerfAirportChange(false, true);
       recalcPerformance();
     }
 
@@ -3700,7 +3193,8 @@
       recalcPerformance();
     }
 
-    function onPerfAirportChange(triggerCalc = true) {
+    // Automatically fetches Live METAR whenever an airport is selected!
+    function onPerfAirportChange(triggerCalc = true, autoFetchMetar = true) {
       const icao = document.getElementById('perf-airport-select').value;
       const ap = AIRPORTS_DB.find(a => a.icao === icao) || AIRPORTS_DB[0];
       const rwySelect = document.getElementById('perf-runway-select');
@@ -3723,12 +3217,12 @@
 
       const srcTag = document.getElementById('metar-source-tag');
       if (srcTag) {
-        srcTag.textContent = 'SYNCING...';
-        srcTag.className = 'text-[9px] font-mono font-bold text-sky-400';
+        srcTag.textContent = ap.icao === 'CUSTOM' ? 'CUSTOM' : 'AUTO-SYNCING...';
+        srcTag.className = 'text-[9px] font-mono font-bold text-amber-300';
       }
 
       if (triggerCalc) recalcPerformance();
-      if (ap.icao !== 'CUSTOM') {
+      if (autoFetchMetar && ap.icao !== 'CUSTOM') {
         fetchLiveMetar(true);
       }
     }
@@ -3739,11 +3233,11 @@
 
     function resetPerfDefaults() {
       onPerfAircraftChange(false);
-      onPerfAirportChange(false);
+      onPerfAirportChange(false, true);
       document.getElementById('wx-surface').value = 'DRY';
       document.getElementById('wx-vis').value = '10 km (CAVOK)';
       recalcPerformance();
-      showComingSoon('OPT Reset Complete', 'Weight, Fuel, Runway, aur Weather parameters default takeoff configuration par reset kar diye gaye hain.');
+      showComingSoon('OPT Reset Complete', 'Weight, Fuel, Runway, aur Live METAR parameters reset kar diye gaye hain.');
     }
 
     function applyRawMetarString(rawMetar) {
@@ -3804,10 +3298,10 @@
       recalcPerformance(true);
     }
 
-    async function fetchLiveMetar(isAuto = false) {
+    async function fetchLiveMetar(silent = false) {
       const icao = document.getElementById('perf-airport-select').value;
       if (icao === 'CUSTOM') {
-        if (!isAuto) showComingSoon('Custom Runway Active', 'Live METAR fetch karne ke liye pehle koi real ICAO airport (e.g. VABB, VIDP, OMDB, EGLL) select karein.');
+        if (!silent) showComingSoon('Custom Runway Active', 'Live METAR fetch karne ke liye pehle koi real ICAO airport select karein.');
         return;
       }
 
@@ -3853,19 +3347,18 @@
 
       if (fetchedRaw) {
         applyRawMetarString(fetchedRaw);
-        if (!isAuto) {
+        if (!silent) {
           playCockpitSfx('chime');
           showComingSoon(`Live ${icao} METAR Synced!`, `Real-world weather (${fetchedRaw.slice(0, 42)}...) apply kar diya gaya hai.`);
         }
       } else {
         const srcTag = document.getElementById('metar-source-tag');
         if (srcTag) {
-          srcTag.textContent = 'SIMULATED';
-          srcTag.className = 'text-[9px] font-mono font-bold text-slate-500';
+          srcTag.textContent = 'ISA PROFILE';
+          srcTag.className = 'text-[9px] font-mono font-bold text-slate-400';
         }
-        if (!isAuto) {
-          showComingSoon('Offline / Sandbox Weather', 'Live METAR server reachable nahi tha—airport ka local weather profile load kiya gaya hai.');
-        }
+        recalcPerformance(false);
+        if (!silent) showComingSoon('Offline / Sandbox Weather', 'Live METAR server reachable nahi tha—airport ka local weather profile load kiya gaya hai.');
       }
 
       btn.innerHTML = origHTML;
@@ -4196,13 +3689,13 @@
       RJTT: { city: 'Tokyo Haneda', country: 'Japan', code: 'JP', continent: 'Asia' },
       RJAA: { city: 'Tokyo Narita', country: 'Japan', code: 'JP', continent: 'Asia' },
       RKSI: { city: 'Seoul Incheon', country: 'South Korea', code: 'KR', continent: 'Asia' },
+      VHHH: { city: 'Hong Kong', country: 'China / HK', code: 'HK', continent: 'Asia' },
+      ZGGG: { city: 'Guangzhou', country: 'China', code: 'CN', continent: 'Asia' },
+      ZGSZ: { city: 'Shenzhen', country: 'China', code: 'CN', continent: 'Asia' },
       RCTP: { city: 'Taipei Taoyuan', country: 'Taiwan', code: 'TW', continent: 'Asia' },
       RPLL: { city: 'Manila', country: 'Philippines', code: 'PH', continent: 'Asia' },
       VTBS: { city: 'Bangkok', country: 'Thailand', code: 'TH', continent: 'Asia' },
       VTSP: { city: 'Phuket', country: 'Thailand', code: 'TH', continent: 'Asia' },
-      ZGGG: { city: 'Guangzhou', country: 'China', code: 'CN', continent: 'Asia' },
-      ZGSZ: { city: 'Shenzhen', country: 'China', code: 'CN', continent: 'Asia' },
-      VHHH: { city: 'Hong Kong', country: 'China / HK', code: 'HK', continent: 'Asia' },
       EGLL: { city: 'London Heathrow', country: 'United Kingdom', code: 'UK', continent: 'Europe' },
       EDDF: { city: 'Frankfurt', country: 'Germany', code: 'DE', continent: 'Europe' },
       LFPG: { city: 'Paris CDG', country: 'France', code: 'FR', continent: 'Europe' },
@@ -4224,7 +3717,7 @@
       { id: 'flt-107', date: 'Yesterday • 18:20Z', flightNo: 'EK500', airline: 'Emirates Virtual', dep: 'OMDB', arr: 'VABB', aircraftIcao: 'A388', distanceNm: 1042, hours: 2.9, landingFpm: -134, cruiseFL: 'FL390', fuelUsedKg: 32400, rwy: '27', onTime: true },
       { id: 'flt-106', date: '02 Dec • 09:10Z', flightNo: '6E1401', airline: 'IndiGo Virtual', dep: 'VABB', arr: 'OMDB', aircraftIcao: 'A21N', distanceNm: 1042, hours: 3.0, landingFpm: -96, cruiseFL: 'FL360', fuelUsedKg: 8900, rwy: '30R', onTime: true },
       { id: 'flt-105', date: '30 Nov • 21:05Z', flightNo: 'AI101', airline: 'Air India Virtual', dep: 'VIDP', arr: 'KJFK', aircraftIcao: 'B77W', distanceNm: 6364, hours: 14.4, landingFpm: -148, cruiseFL: 'FL360', fuelUsedKg: 114200, rwy: '31L', onTime: true },
-      { id: 'flt-104', date: '28 Nov • 11:30Z', flightNo: 'QR920', airline: 'Qatar Virtual', dep: 'OTHH', arr: 'NZAA', aircraftIcao: 'B77L', distanceNm: 7848, hours: 16.4, landingFpm: -121, cruiseFL: 'FL390', fuelUsedKg: 132000, rwy: '23L', onTime: true },
+      { id: 'flt-104', date: '28 Nov • 11:30Z', flightNo: 'QR920', airline: 'Qatar Virtual', dep: 'OTHH', arr: 'NZAA', aircraftIcao: 'B77L', distanceNm: 7848, hours: 16.3, landingFpm: -121, cruiseFL: 'FL390', fuelUsedKg: 146500, rwy: '23L', onTime: true },
       { id: 'flt-103', date: '25 Nov • 16:40Z', flightNo: 'LH756', airline: 'Lufthansa Virtual', dep: 'EDDF', arr: 'VABB', aircraftIcao: 'B748', distanceNm: 3550, hours: 8.3, landingFpm: -162, cruiseFL: 'FL370', fuelUsedKg: 86100, rwy: '27', onTime: true },
       { id: 'flt-102', date: '22 Nov • 07:15Z', flightNo: 'EK500', airline: 'Emirates Virtual', dep: 'OMDB', arr: 'VABB', aircraftIcao: 'A388', distanceNm: 1042, hours: 2.8, landingFpm: -115, cruiseFL: 'FL390', fuelUsedKg: 31900, rwy: '27', onTime: true },
       { id: 'flt-101', date: '19 Nov • 14:00Z', flightNo: 'BA139', airline: 'British Airways', dep: 'EGLL', arr: 'VABB', aircraftIcao: 'A359', distanceNm: 3896, hours: 9.1, landingFpm: -88, cruiseFL: 'FL390', fuelUsedKg: 51200, rwy: '27', onTime: true }
@@ -4603,7 +4096,7 @@
 
     /**
      * =========================================================================
-     * VA & REAL-WORLD ROUTES DISPATCH HUB
+     * VA & REAL-WORLD ROUTES DISPATCH HUB + WAYPOINT SMART IMPORTER
      * =========================================================================
      */
     function getActiveRoutesPool() {
@@ -4641,7 +4134,7 @@
         addVaBtn.classList.add('hidden');
         addVaBtn.classList.remove('flex');
         if (activeBottomTab === 'routes') {
-          badge.textContent = `${REAL_WORLD_ROUTES.length} REAL-WORLD ROUTES`;
+          badge.textContent = 'REAL-WORLD SCHEDULES';
         }
       }
 
@@ -4939,23 +4432,124 @@
       const apSelect = document.getElementById('perf-airport-select');
       if (matchedAp && apSelect) {
         apSelect.value = matchedAp.icao;
-        onPerfAirportChange(false);
+        onPerfAirportChange(false, true);
       }
 
       switchBottomTab('perf');
-      fetchLiveMetar(true);
       showComingSoon(
         `Dispatched ${r.flightNo} (${r.dep}→${r.arr})`,
-        `${matchedAc ? matchedAc.icao : r.aircraftIcao} aur ${matchedAp ? matchedAp.icao : 'departure'} setup Perf Planner mein load kar diya gaya hai!`
+        `${matchedAc ? matchedAc.icao : r.aircraftIcao} aur ${matchedAp ? matchedAp.icao : 'departure'} + Live METAR Perf Planner mein load kar diya gaya hai!`
       );
     }
 
     function openAddRouteModal() {
+      const pasteBox = document.getElementById('va-smart-paste');
+      const statusEl = document.getElementById('va-parse-status');
+      if (pasteBox) pasteBox.value = '';
+      if (statusEl) {
+        statusEl.textContent = 'Flight no, ICAO airports, aircraft, FL, distance & waypoints auto-fill honge.';
+        statusEl.className = 'text-[10px] text-slate-400';
+      }
       document.getElementById('add-route-modal').classList.remove('hidden');
     }
 
     function closeAddRouteModal() {
       document.getElementById('add-route-modal').classList.add('hidden');
+    }
+
+    // Waypoint / IFVARB Smart Route Parser
+    function parseWaypointPaste() {
+      const raw = (document.getElementById('va-smart-paste')?.value || '').trim();
+      const statusEl = document.getElementById('va-parse-status');
+      if (!raw) {
+        if (statusEl) {
+          statusEl.textContent = 'Pehle Waypoint ya VA dispatch text paste karein.';
+          statusEl.className = 'text-[10px] text-rose-400 font-semibold';
+        }
+        return;
+      }
+
+      const upper = raw.toUpperCase();
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      let dep = '', arr = '';
+      const pairMatch = upper.match(/\b([A-Z]{4})\s*(?:-|→|TO|\/|>)\s*([A-Z]{4})\b/);
+      if (pairMatch) {
+        dep = pairMatch[1];
+        arr = pairMatch[2];
+      } else {
+        const excluded = new Set(['INFO', 'FLIGHT', 'PLAN', 'ROUTE', 'CRUISE', 'TIME', 'DIST', 'FUEL', 'GATE', 'ATIS', 'METAR', 'WIND', 'TEMP', 'VFR', 'IFR', 'SID', 'STAR', 'DCT', 'DIRECT', 'AUTO', 'NONE', 'TRUE', 'NULL']);
+        const knownIcaos = new Set(Object.keys(AIRPORT_GEO_MAP));
+        const tokens = upper.match(/\b[A-Z]{4}\b/g) || [];
+        const candidates = tokens.filter(t => !excluded.has(t) && !/^FL\d{2}$/.test(t));
+        const prioritized = candidates.filter(t => knownIcaos.has(t));
+        const pool = prioritized.length >= 2 ? prioritized : candidates;
+        if (pool.length >= 2) { dep = pool[0]; arr = pool[1]; }
+      }
+
+      const fltMatch = upper.match(/\b([A-Z]{2,3}|6E|9W|G8|QP|SG|UK)\s*[-]?\s*(\d{2,4}[A-Z]?)\b/);
+      const flightNo = fltMatch ? `${fltMatch[1]}${fltMatch[2]}` : '';
+      const airlinePrefix = fltMatch ? fltMatch[1] : '';
+
+      const AIRLINE_LOOKUP = {
+        AI: { name: 'Air India Virtual', icao: 'AIC' }, AIC: { name: 'Air India Virtual', icao: 'AIC' },
+        '6E': { name: 'IndiGo Virtual', icao: 'IGO' }, IGO: { name: 'IndiGo Virtual', icao: 'IGO' },
+        EK: { name: 'Emirates Virtual', icao: 'UAE' }, UAE: { name: 'Emirates Virtual', icao: 'UAE' },
+        QR: { name: 'Qatar Virtual', icao: 'QTR' }, QTR: { name: 'Qatar Virtual', icao: 'QTR' },
+        BA: { name: 'British Airways Virtual', icao: 'BAW' }, BAW: { name: 'British Airways Virtual', icao: 'BAW' },
+        LH: { name: 'Lufthansa Virtual', icao: 'DLH' }, DLH: { name: 'Lufthansa Virtual', icao: 'DLH' },
+        SQ: { name: 'Singapore Virtual', icao: 'SIA' }, SIA: { name: 'Singapore Virtual', icao: 'SIA' },
+        AF: { name: 'Air France Virtual', icao: 'AFR' }, AFR: { name: 'Air France Virtual', icao: 'AFR' },
+        QF: { name: 'Qantas Virtual', icao: 'QFA' }, QFA: { name: 'Qantas Virtual', icao: 'QFA' },
+        DL: { name: 'Delta Virtual', icao: 'DAL' }, DAL: { name: 'Delta Virtual', icao: 'DAL' },
+        CX: { name: 'Cathay Virtual', icao: 'CPA' }, CPA: { name: 'Cathay Virtual', icao: 'CPA' }
+      };
+
+      let acIcao = '';
+      for (const ac of AIRCRAFT_FLEET) {
+        if (new RegExp(`\\b${ac.icao}\\b`).test(upper)) { acIcao = ac.icao; break; }
+      }
+
+      const flLevelMatch = upper.match(/\bFL\s*(\d{3})\b/);
+      const cruiseFL = flLevelMatch ? `FL${flLevelMatch[1]}` : '';
+      const distMatch = upper.match(/\b(\d{2,5})\s*(?:NM|NMI)\b/);
+      const distNm = distMatch ? Number(distMatch[1]) : 0;
+      const timeMatch = raw.match(/\b(\d{1,2})\s*(?:h|hr|hrs|:)\s*(\d{2})\s*m?\b/i);
+      const blockTime = timeMatch ? `${String(timeMatch[1]).padStart(2, '0')}h ${timeMatch[2]}m` : '';
+
+      let waypoints = '';
+      const wptLine = lines.find(l => /(?:SID|STAR|DCT|[A-Z]{5}\s+[A-Z0-9]{2,5})/i.test(l) && l.split(/\s+/).length >= 3);
+      if (wptLine) waypoints = wptLine.replace(/^(?:ROUTE|FPL|WAYPOINTS)\s*:\s*/i, '').trim().toUpperCase();
+      else if (dep && arr) waypoints = `${dep} DCT ${arr}`;
+
+      const vaInfo = AIRLINE_LOOKUP[airlinePrefix];
+      if (vaInfo) {
+        document.getElementById('new-va-name').value = vaInfo.name;
+        document.getElementById('new-va-code').value = vaInfo.icao;
+      } else if (airlinePrefix) {
+        document.getElementById('new-va-code').value = airlinePrefix.slice(0, 3);
+      }
+      if (flightNo) document.getElementById('new-va-flt').value = flightNo;
+      if (dep) {
+        document.getElementById('new-va-dep').value = dep;
+        if (AIRPORT_GEO_MAP[dep]) document.getElementById('new-va-dep-name').value = AIRPORT_GEO_MAP[dep].city;
+      }
+      if (arr) {
+        document.getElementById('new-va-arr').value = arr;
+        if (AIRPORT_GEO_MAP[arr]) document.getElementById('new-va-arr-name').value = AIRPORT_GEO_MAP[arr].city;
+      }
+      if (acIcao) document.getElementById('new-va-ac').value = acIcao;
+      if (distNm > 0) document.getElementById('new-va-dist').value = distNm;
+      if (blockTime) document.getElementById('new-va-time').value = blockTime;
+      if (cruiseFL) document.getElementById('new-va-fl').value = cruiseFL;
+      if (waypoints) document.getElementById('new-va-wpt').value = waypoints;
+
+      playCockpitSfx('chime');
+      if (statusEl) {
+        const summary = [flightNo, dep && arr ? `${dep}→${arr}` : '', acIcao, cruiseFL, distNm ? `${distNm} NM` : ''].filter(Boolean).join(' • ');
+        statusEl.textContent = summary ? `✓ Extracted: ${summary}` : '✓ Parsed! Baaki details check karke Save dabayein.';
+        statusEl.className = 'text-[10px] text-emerald-400 font-semibold';
+      }
     }
 
     function saveCustomVaRoute(event) {
@@ -5027,12 +4621,12 @@
         .trim();
 
       const sbTypeMap = {
-        A388: 'A388', B748: 'B748', B77W: 'B77W', A359: 'A359', A35K: 'A35K',
-        A332: 'A332', A333: 'A333', A320: 'A320', A20N: 'A20N', A21N: 'A21N',
-        B788: 'B788', B789: 'B789', B78X: 'B78X', B738: 'B738', B38M: 'B38M',
-        B752: 'B752', B763: 'B763', B772: 'B772', B77L: 'B77L', B77F: 'B77F',
-        MD11: 'MD11', E190: 'E190', CRJ9: 'CRJ9', DH8D: 'DH8D', AT76: 'AT76',
-        C172: 'C172', TBM9: 'TBM9', C17: 'C17'
+        A388: 'A388', B748: 'B748', B77W: 'B77W', B77L: 'B77L', B772: 'B772', B77F: 'B77F',
+        A359: 'A359', A35K: 'A35K', A332: 'A332', A333: 'A333',
+        B788: 'B788', B789: 'B789', B78X: 'B78X',
+        B738: 'B738', B38M: 'B38M', A320: 'A320', A20N: 'A20N', A21N: 'A21N',
+        B752: 'B752', B763: 'B763', MD11: 'MD11', E190: 'E190', CRJ9: 'CRJ9',
+        DH8D: 'DH8D', AT76: 'AT76', C172: 'C172', TBM9: 'TBM9', C17: 'C17'
       };
       const sbAcType = sbTypeMap[r.aircraftIcao.toUpperCase()] || r.aircraftIcao.toUpperCase();
 
@@ -5296,7 +4890,7 @@
     };
 
     function getChecklistProfileKey(ac) {
-      if (ac.category === 'Military') return 'military_tactical';
+      if (ac.category === 'Military' && ac.icao !== 'B77F') return 'military_tactical';
       if (ac.category === 'Turboprop & GA') return 'turboprop_ga';
       if (ac.manufacturer === 'Airbus') return 'airbus_fbw';
       if (ac.manufacturer === 'Boeing') return 'boeing_jet';
