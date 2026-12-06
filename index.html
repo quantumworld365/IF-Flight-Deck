@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IF Flight Deck</title>
   <meta name="application-name" content="IF Flight Deck" />
   <meta name="apple-mobile-web-app-title" content="IF Flight Deck" />
@@ -12,9 +12,9 @@
   <meta name="theme-color" content="#070d19" />
   <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23070d19'/%3E%3Crect x='20' y='20' width='472' height='472' rx='96' fill='none' stroke='%2338bdf8' stroke-width='14' stroke-opacity='0.45'/%3E%3Ccircle cx='256' cy='256' r='168' fill='none' stroke='%2338bdf8' stroke-width='6' stroke-dasharray='16 12' stroke-opacity='0.35'/%3E%3Cpath d='M364 388 332 234l68-68c28-28 38-66 28-84-18-10-56 0-84 28l-68 68-154-32c-10-2-18 2-22 10l-6 10c-4 10-2 20 6 26l108 66-38 56H104l-18 18 56 38 38 56 18-18v-56l56-38 66 108c6 8 16 10 26 6l10-6c8-4 12-12 10-22z' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <link id="apple-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23070d19'/%3E%3Cpath d='M364 388 332 234l68-68c28-28 38-66 28-84-18-10-56 0-84 28l-68 68-154-32c-10-2-18 2-22 10l-6 10c-4 10-2 20 6 26l108 66-38 56H104l-18 18 56 38 38 56 18-18v-56l56-38 66 108c6 8 16 10 26 6l10-6c8-4 12-12 10-22z' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <link rel="manifest" href="/IF-Flight-Deck/manifest.json" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
   <script>
-    const APP_BUILD_VERSION = '2026.12.05.v10';
+    const APP_BUILD_VERSION = '2026.12.06.v14';
     (function setupNativePWA() {
       try {
         const canvas = document.createElement('canvas');
@@ -72,6 +72,7 @@
 
         const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
         const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.getElementById('pwa-manifest-link');
         if (manifestLink) manifestLink.href = manifestUrl;
 
         if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -79,7 +80,31 @@
             const CACHE_NAME = 'if-flight-deck-${APP_BUILD_VERSION}';
             self.addEventListener('install', (e) => self.skipWaiting());
             self.addEventListener('activate', (e) => {
-  <link rel="manifest" href="/IF-Flight-Deck/manifest.json" />
+              e.waitUntil(
+                caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+              );
+              self.clients.claim();
+            });
+            self.addEventListener('fetch', (e) => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(
+                fetch(e.request, { cache: 'no-cache' })
+                  .then((res) => {
+                    const copy = res.clone();
+                    caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)).catch(() => {});
+                    return res;
+                  })
+                  .catch(() => caches.match(e.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (err) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -260,7 +285,7 @@
     </header>
 
     <!-- TAB 1: Aircraft Fleet & Specifications -->
-    <main id="tab-fleet" class="flex-1 px-4 pt-3 pb-24 space-y-3">
+    <main id="tab-fleet" class="flex-1 px-4 pt-3 pb-28 space-y-3">
       <div class="flex items-center justify-between px-0.5">
         <span id="results-label" class="text-xs font-medium text-slate-400">Showing 26 Aircraft</span>
         <select id="sort-select" onchange="renderAircraftList()" class="bg-[#0e1624] text-slate-300 text-xs font-medium px-2.5 py-1 rounded-lg border border-[#1e2d42] focus:outline-none focus:border-sky-400/50">
@@ -282,8 +307,8 @@
       </div>
     </main>
 
-    <!-- TAB 2: Onboard Performance Tool (OPT / Takeoff Planner) -->
-    <main id="tab-perf" class="hidden flex-1 px-4 pt-3 pb-24 space-y-4">
+    <!-- TAB 2: Onboard Performance Tool (OPT / Takeoff, Landing & TOD Planner) -->
+    <main id="tab-perf" class="hidden flex-1 px-4 pt-3 pb-28 space-y-4">
       <section class="cockpit-panel rounded-2xl p-3.5">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
@@ -570,15 +595,151 @@
           <span>COPY PILOT DISPATCH BRIEFING</span>
         </button>
       </section>
+
+      <!-- 4. Landing OPT Performance (Vref, Autobrake & Stopping Distance) -->
+      <section class="cockpit-panel rounded-2xl p-3.5 border-amber-400/30">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-amber-400"></span>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">4. Landing OPT & Stopping Dist</h2>
+          </div>
+          <span class="font-mono text-[10px] text-slate-400">APPROACH CALC</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <div>
+            <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Est. Landing Wt</label>
+            <input id="ldg-wt-num" type="number" min="500" max="450000" step="500" value="215000" oninput="recalcLandingAndTod()" class="w-full bg-[#070d19] border border-[#1e2d42] rounded-xl px-2 py-2 font-mono text-xs font-bold text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Autobrake</label>
+            <select id="ldg-autobrake" onchange="recalcLandingAndTod()" class="w-full bg-[#070d19] font-mono text-xs font-bold text-amber-300 px-2 py-2 rounded-xl border border-[#1e2d42] focus:outline-none focus:border-amber-400">
+              <option value="LOW">LOW (1)</option>
+              <option value="MED" selected>MED (2/3)</option>
+              <option value="MAX">MAX</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Arr RWY</label>
+            <select id="ldg-surface" onchange="recalcLandingAndTod()" class="w-full bg-[#070d19] text-xs font-bold text-white px-2 py-2 rounded-xl border border-[#1e2d42] focus:outline-none focus:border-amber-400">
+              <option value="DRY">DRY</option>
+              <option value="WET">WET</option>
+              <option value="CONTAM">CONTAM</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-[#070d19] p-2.5 rounded-xl border border-sky-400/30">
+            <span class="block text-[9px] uppercase text-slate-400">Approach Vref</span>
+            <span id="out-ldg-vref" class="font-mono text-sm font-extrabold text-sky-300 mt-0.5 block">141 kt</span>
+          </div>
+          <div class="bg-[#070d19] p-2.5 rounded-xl border border-amber-400/30">
+            <span class="block text-[9px] uppercase text-slate-400">Vapp (+5 Wind)</span>
+            <span id="out-ldg-vapp" class="font-mono text-sm font-extrabold text-amber-300 mt-0.5 block">146 kt</span>
+          </div>
+          <div class="bg-[#070d19] p-2.5 rounded-xl border border-emerald-400/30">
+            <span class="block text-[9px] uppercase text-slate-400">Stopping Dist</span>
+            <span id="out-ldg-dist" class="font-mono text-sm font-extrabold text-emerald-300 mt-0.5 block">5,840 ft</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Top of Descent (TOD) & Vertical Speed Calculator -->
+      <section class="cockpit-panel rounded-2xl p-3.5 border-purple-400/30">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-purple-400"></span>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">5. Top of Descent (TOD) Calc</h2>
+          </div>
+          <span class="font-mono text-[10px] text-slate-400">3° GLIDE PATH</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <div>
+            <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Cruise Alt (ft)</label>
+            <input id="tod-cruise-alt" type="number" min="3000" max="65000" step="1000" value="38000" oninput="recalcLandingAndTod()" class="w-full bg-[#070d19] border border-[#1e2d42] rounded-xl px-2 py-2 font-mono text-xs font-bold text-white focus:outline-none focus:border-purple-400" />
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Target Alt (ft)</label>
+            <input id="tod-target-alt" type="number" min="0" max="20000" step="500" value="3000" oninput="recalcLandingAndTod()" class="w-full bg-[#070d19] border border-[#1e2d42] rounded-xl px-2 py-2 font-mono text-xs font-bold text-white focus:outline-none focus:border-purple-400" />
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase text-slate-400 mb-1">Descent GS (kt)</label>
+            <input id="tod-gs-kts" type="number" min="100" max="900" step="10" value="440" oninput="recalcLandingAndTod()" class="w-full bg-[#070d19] border border-[#1e2d42] rounded-xl px-2 py-2 font-mono text-xs font-bold text-sky-300 focus:outline-none focus:border-purple-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-[#070d19] p-2.5 rounded-xl border border-purple-400/35">
+            <span class="block text-[9px] uppercase text-slate-400">Start TOD At</span>
+            <span id="out-tod-dist" class="font-mono text-sm font-extrabold text-purple-300 mt-0.5 block">112 NM</span>
+          </div>
+          <div class="bg-[#070d19] p-2.5 rounded-xl border border-amber-400/30">
+            <span class="block text-[9px] uppercase text-slate-400">Target V/S</span>
+            <span id="out-tod-vs" class="font-mono text-sm font-extrabold text-amber-300 mt-0.5 block">-2,200 fpm</span>
+          </div>
+          <div class="bg-[#070d19] p-2.5 rounded-xl border border-sky-400/30">
+            <span class="block text-[9px] uppercase text-slate-400">Descent Time</span>
+            <span id="out-tod-time" class="font-mono text-sm font-extrabold text-sky-300 mt-0.5 block">16 mins</span>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- TAB 3 (CENTER HOME): Pilot Profile, Last Flight Analysis & Global Stats -->
-    <main id="tab-profile" class="hidden flex-1 px-4 pt-3 pb-24 space-y-4">
+    <main id="tab-profile" class="hidden flex-1 px-4 pt-3 pb-28 space-y-4">
       <div id="profile-dashboard-content" class="space-y-4"></div>
     </main>
 
     <!-- TAB 4: VA & Real-World Routes Hub -->
-    <main id="tab-routes" class="hidden flex-1 px-4 pt-3 pb-24 space-y-3">
+    <main id="tab-routes" class="hidden flex-1 px-4 pt-3 pb-28 space-y-3">
+      <!-- Quick Route Fuel Estimator & SimBrief OFP Importer Accordion -->
+      <details class="cockpit-panel rounded-2xl p-3 group">
+        <summary class="list-none flex items-center justify-between cursor-pointer select-none">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-3.5 rounded-full bg-sky-400"></span>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Fuel Planner & SimBrief Auto-Import</span>
+          </div>
+          <span class="font-mono text-[10px] text-amber-300 font-bold">OPEN TOOLS ▾</span>
+        </summary>
+
+        <div class="mt-3 pt-3 border-t border-[#1e2d42] space-y-3">
+          <div class="bg-[#070d19] p-2.5 rounded-xl border border-amber-400/35">
+            <label class="block text-[9px] font-bold uppercase tracking-wider text-amber-300 mb-1">Import Latest OFP via SimBrief Username</label>
+            <div class="flex gap-2">
+              <input id="simbrief-username-input" type="text" placeholder="Enter SimBrief Username..." class="flex-1 bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+              <button id="sb-import-btn" onclick="importLatestSimBriefOFP()" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[11px] shrink-0 active:scale-95 transition">
+                Fetch OFP
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42] space-y-2">
+            <span class="block text-[9px] font-bold uppercase tracking-wider text-sky-400">Quick Route Fuel & Time Estimator</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <input id="qfuel-dep" type="text" maxlength="4" value="VABB" oninput="calcQuickRouteFuel()" placeholder="ORIG" class="bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs uppercase text-sky-300 text-center font-bold" />
+              <input id="qfuel-arr" type="text" maxlength="4" value="EGLL" oninput="calcQuickRouteFuel()" placeholder="DEST" class="bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs uppercase text-emerald-300 text-center font-bold" />
+              <select id="qfuel-ac" onchange="calcQuickRouteFuel()" class="bg-[#0e1624] border border-[#1e2d42] rounded-lg px-1.5 py-1.5 font-mono text-xs font-bold text-white"></select>
+            </div>
+            <div id="qfuel-result" class="grid grid-cols-3 gap-1.5 text-center pt-1">
+              <div class="bg-[#0e1624] p-1.5 rounded-lg">
+                <span class="block text-[8px] text-slate-400 uppercase">Distance</span>
+                <span id="qfuel-dist" class="font-mono text-[11px] font-bold text-white">3,896 NM</span>
+              </div>
+              <div class="bg-[#0e1624] p-1.5 rounded-lg">
+                <span class="block text-[8px] text-slate-400 uppercase">Est. Time</span>
+                <span id="qfuel-time" class="font-mono text-[11px] font-bold text-amber-300">08h 30m</span>
+              </div>
+              <div class="bg-[#0e1624] p-1.5 rounded-lg">
+                <span class="block text-[8px] text-slate-400 uppercase">Block Fuel</span>
+                <span id="qfuel-kg" class="font-mono text-[11px] font-bold text-emerald-300">54,200 kg</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
       <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0b1220] border border-[#1e2d42]">
         <button id="route-mode-va" onclick="switchRouteMode('va')" class="py-2 px-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs tracking-wide transition-colors flex items-center justify-center gap-1.5">
           <span>My VA Routes</span>
@@ -633,7 +794,7 @@
     </main>
 
     <!-- TAB 5: Aircraft-Specific Interactive Cockpit Checklists -->
-    <main id="tab-checklists" class="hidden flex-1 px-4 pt-3 pb-24 space-y-3.5">
+    <main id="tab-checklists" class="hidden flex-1 px-4 pt-3 pb-28 space-y-3.5">
       <section class="cockpit-panel rounded-2xl p-3.5">
         <div class="flex items-center justify-between mb-2.5">
           <div class="flex items-center gap-2">
@@ -660,7 +821,7 @@
       <section id="chk-items-container" class="space-y-2.5"></section>
     </main>
 
-    <!-- Bottom Native-Style 5-Tab Navigation Bar (Profile Centered) -->
+    <!-- Bottom Native-Style 5-Tab Navigation Bar (Floating Rounded Pill Style) -->
     <nav class="fixed bottom-1 inset-x-0 mx-auto w-[94%] max-w-[480px] z-30 bg-[#0b1220] border border-[#1e2d42] rounded-full px-2 py-2 shadow-[0_-8px_24px_rgba(0,0,0,0.65)]">
       <div class="grid grid-cols-5 gap-1 items-center">
         <button id="nav-btn-fleet" onclick="switchBottomTab('fleet')" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-400/30 transition-colors">
@@ -671,7 +832,6 @@
         </button>
 
         <button id="nav-btn-perf" onclick="switchBottomTab('perf')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors relative">
-         <!-- <span class="absolute top-1 right-2 w-1.5 h-1.5 rounded-full bg-emerald-400"></span>-->
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>
           </svg>
@@ -688,7 +848,6 @@
         </button>
 
         <button id="nav-btn-routes" onclick="switchBottomTab('routes')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors relative">
-          <!--<span class="absolute top-1 right-2 w-1.5 h-1.5 rounded-full bg-amber-400"></span>-->
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>
           </svg>
@@ -696,7 +855,6 @@
         </button>
 
         <button id="nav-btn-checklists" onclick="switchBottomTab('checklists')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors relative">
-         <!-- <span class="absolute top-1 right-2 w-1.5 h-1.5 rounded-full bg-sky-400"></span>-->
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
           </svg>
@@ -730,7 +888,7 @@
       </div>
     </div>
 
-    <<!-- Full-Screen Vertical Scrollable Gallery for All 4 Photos -->
+    <!-- Full-Screen Vertical Scrollable Gallery for All 4 Photos -->
     <div id="lightbox-modal" class="hidden fixed inset-0 z-[60] bg-[#040811]/95 backdrop-blur-xl flex flex-col p-4 animate-fade-in">
       <div class="flex items-center justify-between pt-1 pb-3 border-b border-[#1e2d42] shrink-0">
         <div>
@@ -747,27 +905,41 @@
       <div id="lightbox-visual-container" class="flex-1 overflow-y-auto no-scrollbar py-3 space-y-3"></div>
     </div>
 
-     <!-- <div id="lightbox-visual-container" class="flex-1 overflow-y-auto no-scrollbar py-3 space-y-3"></div>
-    </div>-->
+    <!-- Route Briefing Bottom-Sheet Modal (Top Airline+Aircraft Photo Card + Bottom Briefing Card) -->
+    <div id="route-detail-modal" class="hidden fixed inset-0 z-50 flex flex-col justify-end items-center bg-black/85 animate-fade-in">
+      <div class="absolute inset-0" onclick="closeRouteDetailModal()"></div>
 
-      <div id="lightbox-stage" class="relative flex-1 flex items-center justify-center my-4 overflow-hidden select-none rounded-2xl border border-[#1e2d42] bg-[#080f1d]">
-        <div id="lightbox-visual-container" class="w-full h-full flex items-center justify-center"></div>
+      <!-- Top Floating Airline + Aircraft Photo Gallery Card (10 Photo Slots - Larger View) -->
+      <div id="route-top-photo-card" ontouchstart="handleRoutePhotoTouchStart(event)" ontouchend="handleRoutePhotoTouchEnd(event)" class="relative z-10 w-[94%] max-w-[465px] mb-2.5 bg-[#080f1d] border border-sky-400/45 rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
+        <div class="relative h-64 sm:h-72 w-full bg-[#060d1a] overflow-hidden">
+          <img id="rd-photo-img" src="" alt="Airline Aircraft" referrerpolicy="no-referrer" class="w-full h-full object-cover transition-opacity duration-200" />
+          <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080f1d] via-transparent to-black/45"></div>
 
-        <button onclick="stepLightbox(-1)" class="absolute left-2 w-10 h-10 rounded-full bg-[#0b1220]/90 border border-white/20 flex items-center justify-center text-white hover:border-sky-400">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg>
-        </button>
-        <button onclick="stepLightbox(1)" class="absolute right-2 w-10 h-10 rounded-full bg-[#0b1220]/90 border border-white/20 flex items-center justify-center text-white hover:border-sky-400">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
+          <!-- Top Badges -->
+          <div class="absolute top-3 inset-x-3 flex items-center justify-between z-10">
+            <span id="rd-photo-airline-tag" class="px-2.5 py-1 rounded-full bg-[#070d19]/90 border border-amber-400/45 font-mono text-[10px] font-bold text-amber-300">
+              AIRLINE • AIRCRAFT
+            </span>
+            <span id="rd-photo-counter" class="px-2.5 py-1 rounded-full bg-[#070d19]/90 border border-white/15 font-mono text-[10px] font-bold text-sky-300">
+              1 / 10
+            </span>
+          </div>
+
+          <!-- Prev / Next Photo Arrows (Triggers custom 'slide' sound only) -->
+          <button type="button" data-slide-btn="true" onclick="stepRouteModalPhoto(-1)" aria-label="Previous Photo" class="absolute left-2.5 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[#0b1220]/90 border border-white/20 flex items-center justify-center text-white hover:border-sky-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button type="button" data-slide-btn="true" onclick="stepRouteModalPhoto(1)" aria-label="Next Photo" class="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[#0b1220]/90 border border-white/20 flex items-center justify-center text-white hover:border-sky-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <!-- Bottom Thumbnail Dots (Up to 10 Slots) -->
+          <div id="rd-photo-dots" class="absolute bottom-2.5 inset-x-3 flex items-center justify-center gap-1.5 z-10"></div>
+        </div>
       </div>
 
-      <div id="lightbox-tabs" class="grid grid-cols-4 gap-2 pb-3"></div>
-    </div>
-
-    <!-- Route Briefing Bottom-Sheet Modal -->
-    <div id="route-detail-modal" class="hidden fixed inset-0 z-50 flex justify-center items-end sm:items-center bg-black/85 animate-fade-in">
-      <div class="absolute inset-0" onclick="closeRouteDetailModal()"></div>
-      <div class="relative w-full max-w-[480px] max-h-[90vh] bg-[#080f1d] border-t sm:border border-amber-400/35 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+      <!-- Bottom Route Briefing Card (100% Original Unchanged Layout) -->
+      <div class="relative z-10 w-full max-w-[480px] max-h-[54vh] bg-[#080f1d] border-t sm:border border-amber-400/35 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
         <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220]">
           <div class="flex items-center gap-2">
             <span id="rd-mode-badge" class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-[10px] font-bold text-amber-300">VA DISPATCH</span>
@@ -800,7 +972,6 @@
         </div>
 
         <form onsubmit="saveCustomVaRoute(event)" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3">
-          <!-- Waypoint / IFVARB Smart Importer Box -->
           <div class="bg-[#0b1526] border border-amber-400/40 rounded-2xl p-3 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Waypoint / IFVARB Smart Importer</span>
@@ -887,6 +1058,67 @@
 
           <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs tracking-wide shadow-lg active:scale-[0.99] transition">
             SAVE TO MY VA ROUTES
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Edit Pilot Profile Identity Modal -->
+    <div id="edit-profile-modal" class="hidden fixed inset-0 z-50 flex justify-center items-end sm:items-center bg-black/85 animate-fade-in">
+      <div class="absolute inset-0" onclick="closeEditProfileModal()"></div>
+      <div class="relative w-full max-w-[480px] max-h-[92vh] bg-[#080f1d] border-t sm:border border-sky-400/35 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220]">
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Edit Pilot Profile</h3>
+            <p class="text-[10px] text-slate-400">Apna Pilot Name, Callsign Badge aur Grade set karein</p>
+          </div>
+          <button onclick="closeEditProfileModal()" class="w-8 h-8 rounded-full bg-[#111b2e] border border-white/15 flex items-center justify-center text-white">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <form onsubmit="savePilotProfileSettings(event)" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3">
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Pilot Name / Callsign *</label>
+              <input id="prof-edit-name" type="text" required maxlength="24" placeholder="e.g. Capt. Aryan" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Badge (3 Ltr)</label>
+              <input id="prof-edit-badge" type="text" required maxlength="3" placeholder="CPT" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-xl px-3 py-2 font-mono text-xs uppercase text-sky-300 focus:outline-none focus:border-sky-400" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Infinite Flight Grade</label>
+              <select id="prof-edit-grade" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-xl px-3 py-2 text-xs font-bold text-amber-300 focus:outline-none focus:border-sky-400">
+                <option value="GRADE 1">GRADE 1 • CADET</option>
+                <option value="GRADE 2">GRADE 2 • OFFICER</option>
+                <option value="GRADE 3">GRADE 3 • FIRST OFFICER</option>
+                <option value="GRADE 4">GRADE 4 • CAPTAIN</option>
+                <option value="GRADE 5">GRADE 5 • COMMANDER</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Home Hub ICAO</label>
+              <input id="prof-edit-hub" type="text" maxlength="4" placeholder="VABB" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-xl px-3 py-2 font-mono text-xs uppercase text-emerald-300 focus:outline-none focus:border-sky-400" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Virtual Airline / Status Tagline</label>
+            <input id="prof-edit-bio" type="text" maxlength="48" placeholder="e.g. Air India Virtual • Live Logbook" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-600 text-slate-950 font-extrabold text-xs tracking-wide shadow-lg active:scale-[0.99] transition">
+            SAVE PILOT PROFILE
+          </button>
+
+          <button type="button" onclick="resetAllFlightLogsToZero()" class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-400/35 text-rose-300 font-bold text-xs hover:bg-rose-500/25 transition">
+            Clear All Flight Logs (Reset Stats to 0)
           </button>
         </form>
       </div>
@@ -1026,8 +1258,6 @@
     /**
      * =========================================================================
      * COMPLETE 26 INFINITE FLIGHT AIRCRAFT FLEET DATASET
-     * Tip: Kisi bhi aircraft ke 'photos: ["", "", "", ""]' mein aap apni 4 image
-     * URLs directly paste kar sakte hain — blank chhodne par real photos auto-load hongi!
      * =========================================================================
      */
     const AIRCRAFT_FLEET = [
@@ -1037,10 +1267,12 @@
         manufacturer: 'Airbus',
         icao: 'A388',
         wikiQuery: 'Airbus A380-800 Emirates Lufthansa',
-        photos: ['https://upload.wikimedia.org/wikipedia/commons/0/09/A6-EDY_A380_Emirates_31_jan_2013_jfk_%288442269364%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
-                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/HL7622_-_Korean_Air_Lines_-_Airbus_A380-861_-_ICN.jpg/1280px-HL7622_-_Korean_Air_Lines_-_Airbus_A380-861_-_ICN.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
-                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Emirates_Airbus_A380-861_%28A6-EOV%29_landing_at_Manchester_Airport.jpg/1280px-Emirates_Airbus_A380-861_%28A6-EOV%29_landing_at_Manchester_Airport.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
-                 'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2026/01/lufthansa-a380-ireland.jpg'],
+        photos: [
+          'https://upload.wikimedia.org/wikipedia/commons/0/09/A6-EDY_A380_Emirates_31_jan_2013_jfk_%288442269364%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/HL7622_-_Korean_Air_Lines_-_Airbus_A380-861_-_ICN.jpg/1280px-HL7622_-_Korean_Air_Lines_-_Airbus_A380-861_-_ICN.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Emirates_Airbus_A380-861_%28A6-EOV%29_landing_at_Manchester_Airport.jpg/1280px-Emirates_Airbus_A380-861_%28A6-EOV%29_landing_at_Manchester_Airport.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+          'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2026/01/lufthansa-a380-ireland.jpg'
+        ],
         category: 'Widebody',
         wake: 'SUPER (J)',
         engines: '4× Rolls-Royce Trent 970 / GP7270',
@@ -1069,10 +1301,12 @@
         manufacturer: 'Boeing',
         icao: 'B748',
         wikiQuery: 'Boeing 747-8 Lufthansa Korean Air',
-        photos: ['https://i.ytimg.com/vi/lSuf-p0om8M/maxresdefault.jpg',
-                 'https://www.flightworx.aero/wp-content/uploads/2022/11/ba747mattcarter-copy.jpg',
-                 'https://images.prismic.io/igspace/811555e0-c335-4787-8abd-01de32aec710_747+1.jpg?auto=compress%2Cformat',
-                 'https://www.stef747.com/wp-content/uploads/2024/04/IMG_23152-1024x576.jpg'],
+        photos: [
+          'https://i.ytimg.com/vi/lSuf-p0om8M/maxresdefault.jpg',
+          'https://www.flightworx.aero/wp-content/uploads/2022/11/ba747mattcarter-copy.jpg',
+          'https://images.prismic.io/igspace/811555e0-c335-4787-8abd-01de32aec710_747+1.jpg?auto=compress%2Cformat',
+          'https://www.stef747.com/wp-content/uploads/2024/04/IMG_23152-1024x576.jpg'
+        ],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '4× GEnx-2B67',
@@ -1102,10 +1336,12 @@
         manufacturer: 'Boeing',
         icao: 'B77W',
         wikiQuery: 'Boeing 777-300ER airline takeoff',
-        photos: ['https://global.discourse-cdn.com/infiniteflight/optimized/4X/7/7/e/77ec8ecf3feaa4f28a174cda16bc0c5133b94b94_2_820x469.jpeg',
-                 'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2025/09/adobe-express-file-2025-09-19t224632-583.jpg?w=1600&h=900&fit=crop',
-                 'https://i.insider.com/5cc71d2cc0133529882cbd63?width=700',
-                 'https://www.shutterstock.com/editorial/image-editorial/M6T9Q72fNeDfcd5aNTc0MjU=/qatar-airways-boeing-777-300er-passenger-airplane-seen-550nw-14509384b.jpg'],
+        photos: [
+          'https://global.discourse-cdn.com/infiniteflight/optimized/4X/7/7/e/77ec8ecf3feaa4f28a174cda16bc0c5133b94b94_2_820x469.jpeg',
+          'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2025/09/adobe-express-file-2025-09-19t224632-583.jpg?w=1600&h=900&fit=crop',
+          'https://i.insider.com/5cc71d2cc0133529882cbd63?width=700',
+          'https://www.shutterstock.com/editorial/image-editorial/M6T9Q72fNeDfcd5aNTc0MjU=/qatar-airways-boeing-777-300er-passenger-airplane-seen-550nw-14509384b.jpg'
+        ],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× GE90-115B',
@@ -1195,11 +1431,12 @@
         manufacturer: 'Airbus',
         icao: 'A35K',
         wikiQuery: 'Airbus A350-1000 Qatar Cathay British Airways',
-        photos: ['https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRQFMxQfVh4dM-Mk14wiDEW5uEwzD5cezg4o0MpHo78V9XNZjRxo1QC_fM&s=10',
-                 'https://www.aircraft.airbus.com/sites/default/files/styles/w640h480/public/2023-12/2019-08_a350-1000_aib_in-flight_0.jpg?itok=JrE218oF',
-                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Starlux_Airbus_A350-1000_B-58551_departing_Taoyuan_February_2026_0.jpg/1280px-Starlux_Airbus_A350-1000_B-58551_departing_Taoyuan_February_2026_0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
-                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/F-HMIB.jpg/1280px-F-HMIB.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
-                ],
+        photos: [
+          'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRQFMxQfVh4dM-Mk14wiDEW5uEwzD5cezg4o0MpHo78V9XNZjRxo1QC_fM&s=10',
+          'https://www.aircraft.airbus.com/sites/default/files/styles/w640h480/public/2023-12/2019-08_a350-1000_aib_in-flight_0.jpg?itok=JrE218oF',
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Starlux_Airbus_A350-1000_B-58551_departing_Taoyuan_February_2026_0.jpg/1280px-Starlux_Airbus_A350-1000_B-58551_departing_Taoyuan_February_2026_0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/F-HMIB.jpg/1280px-F-HMIB.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail'
+        ],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× Rolls-Royce Trent XWB-97',
@@ -1286,11 +1523,12 @@
         manufacturer: 'Airbus',
         icao: 'A359',
         wikiQuery: 'Airbus A350-900 airline flight',
-        photos: ['https://images.unsplash.com/photo-1787258733188-cd2c506f68b1?q=80&w=1228&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
-                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/SWISS_A350_WANDERLUST_ZURICH_AIRPORT_ZRH.jpg/1280px-SWISS_A350_WANDERLUST_ZURICH_AIRPORT_ZRH.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
-                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Air_France_Airbus_A350-900_F-HUVJ_taxiing_at_Boston_July_2026.jpg/1280px-Air_France_Airbus_A350-900_F-HUVJ_taxiing_at_Boston_July_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
-                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Airbus_A350-941_F-WWCF_MSN002_ILA_Berlin_2016_18.jpg/1280px-Airbus_A350-941_F-WWCF_MSN002_ILA_Berlin_2016_18.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
-                ],
+        photos: [
+          'https://images.unsplash.com/photo-1787258733188-cd2c506f68b1?q=80&w=1228&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/SWISS_A350_WANDERLUST_ZURICH_AIRPORT_ZRH.jpg/1280px-SWISS_A350_WANDERLUST_ZURICH_AIRPORT_ZRH.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Air_France_Airbus_A350-900_F-HUVJ_taxiing_at_Boston_July_2026.jpg/1280px-Air_France_Airbus_A350-900_F-HUVJ_taxiing_at_Boston_July_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Airbus_A350-941_F-WWCF_MSN002_ILA_Berlin_2016_18.jpg/1280px-Airbus_A350-941_F-WWCF_MSN002_ILA_Berlin_2016_18.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail'
+        ],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× Rolls-Royce Trent XWB-84',
@@ -1347,11 +1585,12 @@
         manufacturer: 'Boeing',
         icao: 'B78X',
         wikiQuery: 'Boeing 787-10 Singapore United Etihad',
-        photos: ['https://aerospaceglobalnews.com/wp-content/uploads/2025/10/AdobeStock_307457506_Editorial_Use_Only-scaled.jpeg',
-                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSKthi3iSakyvxcQlLNbrcYz3baTQKwOAQMD50Q--sRXi5Jg0McXOVeJrc&s=10',
-                 'https://assets.skiesmag.com/wp-content/uploads/2023/09/Air_Canada_Air_Canada_to_Acquire_18_Boeing_787_10_Dreamliner_Air.jpg',
-                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRVUTiGm-9RsxL9yYL-kALP4PFzIGxp4kJnlooF-cvAn6WOTxWH6FyySSID&s=10'
-                ],
+        photos: [
+          'https://aerospaceglobalnews.com/wp-content/uploads/2025/10/AdobeStock_307457506_Editorial_Use_Only-scaled.jpeg',
+          'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSKthi3iSakyvxcQlLNbrcYz3baTQKwOAQMD50Q--sRXi5Jg0McXOVeJrc&s=10',
+          'https://assets.skiesmag.com/wp-content/uploads/2023/09/Air_Canada_Air_Canada_to_Acquire_18_Boeing_787_10_Dreamliner_Air.jpg',
+          'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRVUTiGm-9RsxL9yYL-kALP4PFzIGxp4kJnlooF-cvAn6WOTxWH6FyySSID&s=10'
+        ],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× GEnx-1B76 / Trent 1000',
@@ -1381,10 +1620,12 @@
         manufacturer: 'Boeing',
         icao: 'B789',
         wikiQuery: 'Boeing 787-9 Dreamliner airline',
-        photos: ['https://dmlib.airindia.com/adobe/assets/urn:aaid:aem:670bb28c-248f-437d-aed9-b7d82dc6edfb/as/Air-India-787-9.jpg',
-                 'https://images.vasystem.org/t_28_x437FDPxN6kz4pOOkBntX0FrM0s4gTDjzowDd0/rt:fill/w:1024/h:576/g:sm/el:1/aHR0cHM6Ly9pbWFnZXMtc3RvcmFnZS52YXN5c3RlbS5vcmcvc3RhcmFsbGlhbmNldmlydHVhbC85YS9jYS85YWNhMDBiN2E4YTNkYThiYzAxNjFiNTgxMTg2NDNiNGRkOWYzY2Uz',
-                 'https://images.vasystem.org/_j0VR8v8xE6HAahmkUOofJ3RqFJJH3FkDzcoPfvJm5E/rt:fill/g:sm/el:1/aHR0cHM6Ly9pbWFnZXMtc3RvcmFnZS52YXN5c3RlbS5vcmcvc3RhcmFsbGlhbmNldmlydHVhbC82Ni80OC82NjQ4NGM5OGNmMmJkYWY1NWIwYTI4MTg1NWVkOWQyN2MwZGE4Nzg2',
-                 'https://global.discourse-cdn.com/infiniteflight/optimized/4X/b/d/4/bd4f67c6e31ec0fa5dfdc4ebf804b88c1270b090_2_800x600.jpeg'],
+        photos: [
+          'https://dmlib.airindia.com/adobe/assets/urn:aaid:aem:670bb28c-248f-437d-aed9-b7d82dc6edfb/as/Air-India-787-9.jpg',
+          'https://images.vasystem.org/t_28_x437FDPxN6kz4pOOkBntX0FrM0s4gTDjzowDd0/rt:fill/w:1024/h:576/g:sm/el:1/aHR0cHM6Ly9pbWFnZXMtc3RvcmFnZS52YXN5c3RlbS5vcmcvc3RhcmFsbGlhbmNldmlydHVhbC85YS9jYS85YWNhMDBiN2E4YTNkYThiYzAxNjFiNTgxMTg2NDNiNGRkOWYzY2Uz',
+          'https://images.vasystem.org/_j0VR8v8xE6HAahmkUOofJ3RqFJJH3FkDzcoPfvJm5E/rt:fill/g:sm/el:1/aHR0cHM6Ly9pbWFnZXMtc3RvcmFnZS52YXN5c3RlbS5vcmcvc3RhcmFsbGlhbmNldmlydHVhbC82Ni80OC82NjQ4NGM5OGNmMmJkYWY1NWIwYTI4MTg1NWVkOWQyN2MwZGE4Nzg2',
+          'https://global.discourse-cdn.com/infiniteflight/optimized/4X/b/d/4/bd4f67c6e31ec0fa5dfdc4ebf804b88c1270b090_2_800x600.jpeg'
+        ],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× GEnx-1B / Trent 1000',
@@ -1414,10 +1655,7 @@
         manufacturer: 'Airbus',
         icao: 'A333',
         wikiQuery: 'Airbus A330-300 Cathay Lufthansa Delta',
-        photos: ['',
-                 '',
-                 '',
-                 ''],
+        photos: ['', '', '', ''],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× Rolls-Royce Trent 772B / CF6-80E1',
@@ -1475,11 +1713,12 @@
         manufacturer: 'Boeing',
         icao: 'B788',
         wikiQuery: 'Boeing 787-8 Air India ANA Qatar',
-        photos: ['https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBSXQpzrM23et17OR6zm_2EgsnwN-p5-bsGzFSzct-UXqe64OM_BqPhph7&s=10',
-                 'https://images.unsplash.com/photo-1733415998501-f54a9eb8433c?q=80&w=1332&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
-                 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Air_India_Boeing_787-8_Dreamliner_%28VT-ANG%29_departs_London_Heathrow_Airport_2ndJuly2014_arp.jpg/1280px-Air_India_Boeing_787-8_Dreamliner_%28VT-ANG%29_departs_London_Heathrow_Airport_2ndJuly2014_arp.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail',
-                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ1wnlmfltebG0r-_NJVrP0BNM9bEcWFKoGaPd5hdWZRVOiTKJolrZPm4k&s=10'
-                ],
+        photos: [
+          'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBSXQpzrM23et17OR6zm_2EgsnwN-p5-bsGzFSzct-UXqe64OM_BqPhph7&s=10',
+          'https://images.unsplash.com/photo-1733415998501-f54a9eb8433c?q=80&w=1332&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Air_India_Boeing_787-8_Dreamliner_%28VT-ANG%29_departs_London_Heathrow_Airport_2ndJuly2014_arp.jpg/1280px-Air_India_Boeing_787-8_Dreamliner_%28VT-ANG%29_departs_London_Heathrow_Airport_2ndJuly2014_arp.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail',
+          'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ1wnlmfltebG0r-_NJVrP0BNM9bEcWFKoGaPd5hdWZRVOiTKJolrZPm4k&s=10'
+        ],
         category: 'Widebody',
         wake: 'HEAVY (H)',
         engines: '2× GEnx-1B70 / Trent 1000',
@@ -1569,11 +1808,12 @@
         manufacturer: 'Airbus',
         icao: 'A21N',
         wikiQuery: 'Airbus A321neo airline',
-        photos: ['https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRpZGeHAPctVXr5TMicj1PnQEl4qj8pUdbBZC9J26GdS5WusHgHt51JF9m1&s=10',
-                 'https://upload.wikimedia.org/wikipedia/commons/e/e9/HA-LVA%40PEK_%2820200403093313%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
-                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSg6j8y0PRARUpvMZ6mHpt92lxF1kimSEae103GXOt6_DKhb26nGvPHwH8&s=10',
-                 'https://www.aircraft.airbus.com/sites/default/files/styles/w780h520/public/2024-07/product_a321lr_in_flight.jpg?itok=DMKxp9Dk'
-                ],
+        photos: [
+          'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRpZGeHAPctVXr5TMicj1PnQEl4qj8pUdbBZC9J26GdS5WusHgHt51JF9m1&s=10',
+          'https://upload.wikimedia.org/wikipedia/commons/e/e9/HA-LVA%40PEK_%2820200403093313%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
+          'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSg6j8y0PRARUpvMZ6mHpt92lxF1kimSEae103GXOt6_DKhb26nGvPHwH8&s=10',
+          'https://www.aircraft.airbus.com/sites/default/files/styles/w780h520/public/2024-07/product_a321lr_in_flight.jpg?itok=DMKxp9Dk'
+        ],
         category: 'Narrowbody',
         wake: 'MEDIUM (M)',
         engines: '2× CFM LEAP-1A / PW1133G',
@@ -1602,11 +1842,12 @@
         manufacturer: 'Boeing',
         icao: 'B38M',
         wikiQuery: 'Boeing 737 MAX 8 United Southwest flydubai',
-        photos: ['https://airlinegeeks.com/wp-content/uploads/2018/02/MAL_ngf18-3154.jpg',
-                 'https://upload.wikimedia.org/wikipedia/commons/3/32/Alaska_737_Max_9.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
-                 'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2024/07/sf_n8832h-jak-s-737-max-8-ride-at-sea-16x9_jak.jpg?w=1600&h=900&fit=crop',
-                 'https://pbs.twimg.com/media/FH_E0kBVgAItoLh?format=jpg&name=large'
-                ],
+        photos: [
+          'https://airlinegeeks.com/wp-content/uploads/2018/02/MAL_ngf18-3154.jpg',
+          'https://upload.wikimedia.org/wikipedia/commons/3/32/Alaska_737_Max_9.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
+          'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2024/07/sf_n8832h-jak-s-737-max-8-ride-at-sea-16x9_jak.jpg?w=1600&h=900&fit=crop',
+          'https://pbs.twimg.com/media/FH_E0kBVgAItoLh?format=jpg&name=large'
+        ],
         category: 'Narrowbody',
         wake: 'MEDIUM (M)',
         engines: '2× CFM International LEAP-1B',
@@ -1668,11 +1909,12 @@
         manufacturer: 'Airbus',
         icao: 'A20N',
         wikiQuery: 'Airbus A320neo IndiGo Lufthansa British Airways',
-        photos: ['https://etimg.etb2bimg.com/photo/125010255.cms?mod=96182',
-                 'https://www.flightradar24.com/blog/wp-content/uploads/2025/10/A320neo_F-WNEO-768x520.jpg',
-                 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTu1Gl3skADBSScQ0XNMPOuMGr3lz404QCZHemSzr4_8K9Jq7gwgTzfgtg&s=10',
-                 'https://www.aerotime.aero/images/2025/06/Avianca-Airbus-A320neo-N902AV-e1760623412445.jpg'
-                ],
+        photos: [
+          'https://etimg.etb2bimg.com/photo/125010255.cms?mod=96182',
+          'https://www.flightradar24.com/blog/wp-content/uploads/2025/10/A320neo_F-WNEO-768x520.jpg',
+          'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTu1Gl3skADBSScQ0XNMPOuMGr3lz404QCZHemSzr4_8K9Jq7gwgTzfgtg&s=10',
+          'https://www.aerotime.aero/images/2025/06/Avianca-Airbus-A320neo-N902AV-e1760623412445.jpg'
+        ],
         category: 'Narrowbody',
         wake: 'MEDIUM (M)',
         engines: '2× CFM LEAP-1A26 / PW1127G',
@@ -1948,7 +2190,6 @@
     /**
      * =========================================================================
      * LIVE WIKIMEDIA COMMONS REAL AVIATION PHOTOGRAPHY ENGINE (4 PHOTOS/AIRCRAFT)
-     * Pre-loads all 26 aircrafts immediately in parallel batches + supports custom URLs
      * =========================================================================
      */
     const REAL_PHOTO_CACHE_KEY = 'if_real_aircraft_photos_v3';
@@ -2001,7 +2242,6 @@
           realPhotoCache[ac.id] = validUrls.slice(0, 4);
           localStorage.setItem(REAL_PHOTO_CACHE_KEY, JSON.stringify(realPhotoCache));
 
-          // Pre-warm image in browser memory immediately so card & modal show it instantly
           const preload = new Image();
           preload.src = getRealPhotoForSlot(ac, 0);
 
@@ -2020,7 +2260,6 @@
     }
 
     function prefetchAllRealPhotos() {
-      // Load all 26 aircrafts rapidly on app boot so every card shows real photo without clicking
       AIRCRAFT_FLEET.forEach((ac, idx) => {
         setTimeout(() => fetchRealPhotosForAircraft(ac), idx * 70);
       });
@@ -2079,36 +2318,41 @@
     let toastTimeout = null;
     let perfSelectedAircraftId = 'b77w';
     let sfxEnabled = JSON.parse(localStorage.getItem('if_sfx_enabled_v1') ?? 'true');
-    let audioCtx = null;
 
-    function getAudioContext() {
-      if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-      return audioCtx;
-    }
-
-    // Realistic Avionics & Cockpit Audio Engine (Zero bubble sound, zero scroll trigger)
-        // Apni Custom Sound Files ke naam yahan likhein
+    // Instant Zero-Delay Preloaded Custom Sound Effects
     const CUSTOM_SOUNDS = {
-      tap: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/soundshelfstudio-ui-click-deep-512211.mp3',          // Normal button tap sound
-      switch_on: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/virtual_vibes-single-mouse-click-sound-hd-379373.mp3',   // Checklist / Star ON sound
-      switch_off: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/justsomesounds-click-sound-432501.mp3',  // Checklist / Star OFF sound
-      chime: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3',        // Seatbelt / Phase complete chime
-      dispatch: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/freesound_community-082499_thermal-receipt-print-amp-cut-48054.mp3',  // SimBrief / Flight log sound
+      tap: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/soundshelfstudio-ui-click-deep-512211.mp3',
+      slide: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3', // <-- Yahan apna Photo Slide sound link paste karein
+      switch_on: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/virtual_vibes-single-mouse-click-sound-hd-379373.mp3',
+      switch_off: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/justsomesounds-click-sound-432501.mp3',
+      chime: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3',
+      dispatch: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/freesound_community-082499_thermal-receipt-print-amp-cut-48054.mp3'
     };
+
+    const PRELOADED_AUDIO = {};
+    function preloadCustomSounds() {
+      Object.entries(CUSTOM_SOUNDS).forEach(([key, url]) => {
+        if (!url) return;
+        const a = new Audio(url);
+        a.preload = 'auto';
+        a.load();
+        PRELOADED_AUDIO[key] = a;
+      });
+    }
 
     function playCockpitSfx(type = 'tap') {
       if (!sfxEnabled) return;
+      const baseAudio = PRELOADED_AUDIO[type];
+      if (baseAudio) {
+        const clone = baseAudio.cloneNode();
+        clone.volume = 0.55;
+        clone.play().catch(() => {});
+        return;
+      }
       const soundFile = CUSTOM_SOUNDS[type];
       if (!soundFile) return;
-
       const audio = new Audio(soundFile);
-      audio.volume = 0.5;
+      audio.volume = 0.55;
       audio.play().catch(() => {});
     }
 
@@ -2139,7 +2383,6 @@
       if (sfxEnabled) playCockpitSfx('chime');
     }
 
-    // Strict Tap-Only Detector (< 8px movement) — Never triggers while scrolling!
     let touchStartX = 0, touchStartY = 0, isScrollingGesture = false;
     document.addEventListener('pointerdown', (e) => {
       touchStartX = e.clientX;
@@ -2156,13 +2399,151 @@
     document.addEventListener('pointerup', (e) => {
       if (!sfxEnabled || isScrollingGesture) return;
       const target = e.target.closest('button, select, article');
-      if (!target || target.id === 'sound-toggle-btn') return;
+      if (!target || target.id === 'sound-toggle-btn' || target.dataset.slideBtn === 'true') return;
       playCockpitSfx('tap');
     }, { passive: true });
 
     let activeRouteMode = 'va';
     let selectedRouteAirline = 'All';
     let customVaRoutes = JSON.parse(localStorage.getItem('if_custom_va_routes_v1') || '[]');
+
+    /**
+     * =========================================================================
+     * CUSTOM ROUTE AIRLINE + AIRCRAFT PHOTOS (10 SLOTS PER ROUTE)
+     * Tip: Kisi bhi route ID (jaise 'rw-1', 'va-1') ke andar apni pasand ke
+     * 8 se 10 image URLs paste karein — blank chhodne par us Airline + Aircraft
+     * ki real photos automatically fetch hongi!
+     * =========================================================================
+     */
+    const ROUTE_CUSTOM_PHOTOS = {
+      'va-1': ['', '', '', '', '', '', '', '', '', ''], // Air India Boeing 777-300ER
+      'va-2': ['', '', '', '', '', '', '', '', '', ''], // Air India Boeing 787-9
+      'va-3': ['', '', '', '', '', '', '', '', '', ''], // IndiGo Airbus A321neo
+      'va-4': ['', '', '', '', '', '', '', '', '', ''], // IndiGo Airbus A320neo
+      'va-5': ['', '', '', '', '', '', '', '', '', ''], // Emirates Airbus A380-800
+      'va-6': ['', '', '', '', '', '', '', '', '', ''], // Emirates Airbus A380-800
+      'va-7': ['', '', '', '', '', '', '', '', '', ''], // Qatar Airways Boeing 777-200LR
+      'va-8': ['', '', '', '', '', '', '', '', '', ''], // Lufthansa Boeing 747-8
+      'rw-1': ['', '', '', '', '', '', '', '', '', ''], // Singapore Airlines Airbus A350-900
+      'rw-2': ['', '', '', '', '', '', '', '', '', '']  // Qatar Airways Boeing 777-200LR
+    };
+
+    const ROUTE_PHOTO_CACHE_KEY = 'if_route_airline_photos_v1';
+    let routeAirlinePhotoCache = JSON.parse(localStorage.getItem(ROUTE_PHOTO_CACHE_KEY) || '{}');
+    let currentRouteModalObj = null;
+    let currentRoutePhotoIdx = 0;
+
+    function getRoutePhotosList(r) {
+      if (!r) return [];
+      const customSlots = (ROUTE_CUSTOM_PHOTOS[r.id] || r.photos || [])
+        .map(u => (typeof u === 'string' && u.trim().startsWith('http') ? u.trim() : ''))
+        .filter(Boolean);
+
+      const cacheKey = `${r.airline}_${r.aircraftIcao}`.toLowerCase().replace(/\s+/g, '_');
+      const autoFetched = Array.isArray(routeAirlinePhotoCache[cacheKey]) ? routeAirlinePhotoCache[cacheKey] : [];
+
+      const matchedAc = AIRCRAFT_FLEET.find(a => a.icao.toUpperCase() === r.aircraftIcao.toUpperCase());
+      const acFallback = matchedAc ? [0, 1, 2, 3].map(i => getRealPhotoForSlot(matchedAc, i)).filter(Boolean) : [];
+
+      const merged = [...customSlots, ...autoFetched, ...acFallback];
+      const unique = [...new Set(merged)].slice(0, 10);
+      return unique;
+    }
+
+    async function fetchAirlineAircraftPhotosForRoute(r) {
+      if (!r) return;
+      const cacheKey = `${r.airline}_${r.aircraftIcao}`.toLowerCase().replace(/\s+/g, '_');
+      if (Array.isArray(routeAirlinePhotoCache[cacheKey]) && routeAirlinePhotoCache[cacheKey].length >= 8) return;
+
+      try {
+        const cleanAirline = r.airline.replace(/\bVirtual\b/gi, '').replace(/\(SimBrief OFP\)/gi, '').trim();
+        const queries = [
+          `${cleanAirline} ${r.aircraftName}`,
+          `${cleanAirline} ${r.aircraftIcao}`
+        ];
+        const foundUrls = [];
+
+        for (const q of queries) {
+          if (foundUrls.length >= 10) break;
+          const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=14&prop=imageinfo&iiprop=url|size&iiurlwidth=800&format=json&origin=*`;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+
+          for (const p of pages) {
+            const info = p.imageinfo && p.imageinfo[0];
+            const title = (p.title || '').toLowerCase();
+            if (!info || !info.thumburl) continue;
+            if (title.includes('logo') || title.includes('icon') || title.includes('seat') || title.includes('cabin') || title.includes('map')) continue;
+            if (info.width && info.height && info.width >= info.height) {
+              if (!foundUrls.includes(info.thumburl)) foundUrls.push(info.thumburl);
+            }
+            if (foundUrls.length >= 10) break;
+          }
+        }
+
+        if (foundUrls.length > 0) {
+          routeAirlinePhotoCache[cacheKey] = foundUrls.slice(0, 10);
+          localStorage.setItem(ROUTE_PHOTO_CACHE_KEY, JSON.stringify(routeAirlinePhotoCache));
+          if (currentRouteModalObj && currentRouteModalObj.id === r.id) {
+            renderRouteModalPhotoCard();
+          }
+        }
+      } catch (e) {}
+    }
+
+    function renderRouteModalPhotoCard() {
+      if (!currentRouteModalObj) return;
+      const photos = getRoutePhotosList(currentRouteModalObj);
+      const total = Math.max(1, photos.length);
+      if (currentRoutePhotoIdx >= total) currentRoutePhotoIdx = 0;
+
+      const imgEl = document.getElementById('rd-photo-img');
+      const tagEl = document.getElementById('rd-photo-airline-tag');
+      const cntEl = document.getElementById('rd-photo-counter');
+      const dotsEl = document.getElementById('rd-photo-dots');
+
+      const cleanAirline = currentRouteModalObj.airline.replace(/\bVirtual\b/gi, '').trim();
+      if (tagEl) tagEl.textContent = `${cleanAirline.toUpperCase()} • ${currentRouteModalObj.aircraftIcao}`;
+      if (cntEl) cntEl.textContent = `${currentRoutePhotoIdx + 1} / ${photos.length || 1}`;
+      if (imgEl) {
+        imgEl.src = photos[currentRoutePhotoIdx] || '';
+      }
+      if (dotsEl) {
+        dotsEl.innerHTML = photos.map((_, idx) => `
+          <button type="button" data-slide-btn="true" onclick="setRouteModalPhoto(${idx})" class="h-1.5 rounded-full transition-all ${
+            idx === currentRoutePhotoIdx ? 'w-5 bg-sky-400' : 'w-1.5 bg-white/40 hover:bg-white/75'
+          }"></button>
+        `).join('');
+      }
+    }
+
+    function stepRouteModalPhoto(delta) {
+      if (!currentRouteModalObj) return;
+      const photos = getRoutePhotosList(currentRouteModalObj);
+      if (photos.length <= 1) return;
+      currentRoutePhotoIdx = (currentRoutePhotoIdx + delta + photos.length) % photos.length;
+      playCockpitSfx('slide');
+      renderRouteModalPhotoCard();
+    }
+
+    function setRouteModalPhoto(idx) {
+      currentRoutePhotoIdx = idx;
+      playCockpitSfx('slide');
+      renderRouteModalPhotoCard();
+    }
+
+    let routeTouchStartX = 0;
+    function handleRoutePhotoTouchStart(e) {
+      routeTouchStartX = e.changedTouches[0].screenX;
+    }
+    function handleRoutePhotoTouchEnd(e) {
+      const diff = e.changedTouches[0].screenX - routeTouchStartX;
+      if (Math.abs(diff) > 36) {
+        stepRouteModalPhoto(diff < 0 ? 1 : -1);
+      }
+    }
 
     const DEFAULT_VA_ROUTES = [
       { id: 'va-1', type: 'va', airline: 'Air India Virtual', code: 'AIC', callsign: 'AIRINDIA 101VA', flightNo: 'AI101', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6364, blockTime: '14h 25m', cruiseFL: 'FL340 / FL360', rankTag: 'Senior Captain • Ultra Long Haul', estFuelKg: 118500, waypoints: 'VIDP SID INTIL M890 ASARI N644 LEGIN UP652 PENOR NAT-B KJFK' },
@@ -2175,7 +2556,6 @@
       { id: 'va-8', type: 'va', airline: 'Lufthansa Virtual', code: 'DLH', callsign: 'LUFTHANSA 756VA', flightNo: 'LH756', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 3550, blockTime: '08h 15m', cruiseFL: 'FL350 / FL370', rankTag: 'Queen of the Skies Division', estFuelKg: 89400, waypoints: 'EDDF SID NOMBO Y161 SUBEN UL605 BULEN UP975 EZS UL125 DASIS P574 VABB' }
     ];
 
-    // 32 Real-World Busiest & Ultra-Long-Haul Routes (Strictly Infinite Flight Aircrafts Only!)
     const REAL_WORLD_ROUTES = [
       { id: 'rw-1', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 23', flightNo: 'SQ23', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 8285, blockTime: '18h 40m', cruiseFL: 'FL370 / FL410', rankTag: 'World Longest Nonstop • A359', estFuelKg: 106500, waypoints: 'KJFK BETTE N305A ELSIR NAT-D GISTI L507 VPL WSSS' },
       { id: 'rw-2', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 920', flightNo: 'QR920', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'NZAA', arrName: 'Auckland Intl', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7848, blockTime: '16h 20m', cruiseFL: 'FL350 / FL390', rankTag: 'Ultra Long Haul • 777-200LR', estFuelKg: 148000, waypoints: 'OTHH ALVEN M430 NOBAT P574 MABTA L759 SURGA NZAA' },
@@ -2221,70 +2601,6 @@
     setInterval(updateZuluClock, 15000);
     updateZuluClock();
 
-    // Instant Vector Fallback (Shown only while real photo loads)
-    function buildLiveryVectorSVG(ac, liveryIdx) {
-      const liv = ac.liveries[liveryIdx % ac.liveries.length] || ac.liveries[0];
-      const isFighter = ac.airframe.body === 'fighter';
-      const isProp = ac.airframe.body === 'prop';
-      const isDouble = ac.airframe.body === 'doubledeck';
-      const isHump = ac.airframe.body === 'hump';
-      const isTrijet = ac.airframe.tail === 'trijet';
-      const isTtail = ac.airframe.tail === 'ttail';
-
-      return `
-        <svg viewBox="0 0 400 180" class="w-full h-full object-cover select-none">
-          <defs>
-            <linearGradient id="sky-${ac.id}-${liveryIdx}" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="${liv.skyTop}"/>
-              <stop offset="100%" stop-color="${liv.skyBot}"/>
-            </linearGradient>
-          </defs>
-          <rect width="400" height="180" fill="url(#sky-${ac.id}-${liveryIdx})"/>
-          <circle cx="330" cy="40" r="24" fill="#ffffff" fill-opacity="0.06"/>
-          <path d="M0 155 Q120 145 240 158 T400 152 L400 180 L0 180 Z" fill="#060d19" fill-opacity="0.55"/>
-
-          ${isFighter ? `
-            <g transform="translate(55, 58)">
-              <polygon points="35,42 15,8 52,38" fill="${liv.tailBg}"/>
-              <polygon points="48,42 32,12 65,38" fill="${liv.tailAccent}" fill-opacity="0.85"/>
-              <path d="M18,45 L95,38 L165,36 L255,44 L290,50 L255,55 L90,55 L20,52 Z" fill="${liv.fuselage}"/>
-              <path d="M168,36 Q192,22 218,38 Z" fill="#38bdf8" fill-opacity="0.75"/>
-              <polygon points="110,47 165,47 135,66 95,64" fill="${liv.belly}"/>
-              <rect x="6" y="45" width="14" height="7" rx="2" fill="#0f172a"/>
-            </g>
-          ` : isProp ? `
-            <g transform="translate(65, 52)">
-              <polygon points="42,46 26,14 58,44" fill="${liv.tailBg}"/>
-              <polygon points="34,26 52,26 56,36 38,36" fill="${liv.tailAccent}"/>
-              <path d="M40,46 L215,40 Q245,42 252,52 Q245,60 215,60 L40,54 Z" fill="${liv.fuselage}"/>
-              <path d="M40,51 L248,51 Q244,59 215,60 L40,54 Z" fill="${liv.belly}"/>
-              <path d="M150,41 L178,41 L192,48 L145,48 Z" fill="#0f172a"/>
-              <rect x="252" y="45" width="6" height="12" rx="2" fill="#334155"/>
-              <line x1="257" y1="26" x2="257" y2="76" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/>
-            </g>
-          ` : `
-            <g transform="translate(32, 42)">
-              <polygon points="32,58 8,12 46,12 68,56" fill="${liv.tailBg}"/>
-              <polygon points="20,28 52,28 60,44 28,44" fill="${liv.tailAccent}"/>
-              ${isTrijet ? `<rect x="24" y="24" width="32" height="11" rx="5" fill="${liv.nacelle}"/>` : ''}
-              ${isTtail ? `<polygon points="2,10 52,10 46,16 6,16" fill="${liv.tailAccent}"/>` : ''}
-              <path d="M36,56 L295,52 Q335,54 344,68 Q335,78 295,78 L36,70 Z" fill="${liv.fuselage}"/>
-              ${isDouble ? `<path d="M88,55 Q115,43 155,43 L285,44 Q316,46 330,56 Z" fill="${liv.fuselage}"/>` : ''}
-              ${isHump ? `<path d="M210,53 Q232,42 268,42 L296,44 Q318,48 330,57 Z" fill="${liv.fuselage}"/>` : ''}
-              <path d="M36,66 L341,66 Q334,77 295,78 L36,70 Z" fill="${liv.belly}"/>
-              <path d="M312,56 L326,57 L331,62 L312,62 Z" fill="#0f172a"/>
-              <line x1="82" y1="60" x2="296" y2="59" stroke="#0f172a" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="2 3"/>
-              ${isDouble ? `<line x1="115" y1="50" x2="292" y2="50" stroke="#0f172a" stroke-opacity="0.5" stroke-width="1.8" stroke-dasharray="2 3"/>` : ''}
-              <text x="145" y="55" fill="${liv.titleColor}" font-family="Inter, sans-serif" font-size="8.5" font-weight="800" letter-spacing="1.2">${liv.airline}</text>
-              <polygon points="155,68 215,68 182,83 138,81" fill="#94a3b8"/>
-              <rect x="172" y="72" width="26" height="11" rx="4" fill="${liv.nacelle}" stroke="#334155" stroke-width="1"/>
-              ${ac.airframe.engines === 4 ? `<rect x="144" y="70" width="22" height="10" rx="3.5" fill="${liv.nacelle}" stroke="#334155" stroke-width="1"/>` : ''}
-            </g>
-          `}
-        </svg>
-      `;
-    }
-
     function renderAircraftVisualHTML(ac, viewIdx, extraClass = 'w-full h-full object-cover', imgId = '') {
       const photoUrl = getRealPhotoForSlot(ac, viewIdx);
 
@@ -2304,7 +2620,6 @@
       `;
     }
 
-    // Category Filter Pills
     function renderCategoryPills() {
       const container = document.getElementById('category-pills');
       if (!container) return;
@@ -2359,7 +2674,6 @@
       renderAircraftList();
     }
 
-    // Zero-Flicker Favorite Star Toggle (Updates only the star SVG, never reloads card image!)
     function toggleFavorite(id, event) {
       if (event) event.stopPropagation();
       const adding = !favorites.includes(id);
@@ -2426,7 +2740,6 @@
       return num.toLocaleString('en-US');
     }
 
-    // Render Main Aircraft Cards List
     function renderAircraftList() {
       const query = searchInput.value.trim().toLowerCase();
       const sortBy = document.getElementById('sort-select').value;
@@ -2578,6 +2891,7 @@
 
     function stepModalView(delta) {
       const next = (currentModalView + delta + 4) % 4;
+      playCockpitSfx('slide');
       selectModalView(next);
     }
 
@@ -2617,6 +2931,7 @@
           <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080f1d] via-transparent to-black/30"></div>
 
           <button
+            data-slide-btn="true"
             onclick="stepModalView(-1)"
             aria-label="Previous Photo"
             class="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-[#0b1220]/90 border border-white/20 flex items-center justify-center text-white hover:border-sky-400"
@@ -2624,6 +2939,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
           </button>
           <button
+            data-slide-btn="true"
             onclick="stepModalView(1)"
             aria-label="Next Photo"
             class="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-[#0b1220]/90 border border-white/20 flex items-center justify-center text-white hover:border-sky-400"
@@ -2681,19 +2997,18 @@
           </button>
         </div>
 
-        <!-- 4 Real Photo Selector Bar -->
         <div class="px-4 pt-2.5">
           <div class="grid grid-cols-4 gap-1.5">
-            <button id="modal-view-pill-0" onclick="selectModalView(0)" class="py-2 px-1.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-[10px] leading-tight text-center transition-colors">
+            <button id="modal-view-pill-0" data-slide-btn="true" onclick="playCockpitSfx('slide'); selectModalView(0)" class="py-2 px-1.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-[10px] leading-tight text-center transition-colors">
               Photo 1
             </button>
-            <button id="modal-view-pill-1" onclick="selectModalView(1)" class="py-2 px-1.5 rounded-xl bg-[#0e1624] text-slate-300 border border-[#1e2d42] font-semibold text-[10px] leading-tight text-center hover:border-sky-400/40 transition-colors">
+            <button id="modal-view-pill-1" data-slide-btn="true" onclick="playCockpitSfx('slide'); selectModalView(1)" class="py-2 px-1.5 rounded-xl bg-[#0e1624] text-slate-300 border border-[#1e2d42] font-semibold text-[10px] leading-tight text-center hover:border-sky-400/40 transition-colors">
               Photo 2
             </button>
-            <button id="modal-view-pill-2" onclick="selectModalView(2)" class="py-2 px-1.5 rounded-xl bg-[#0e1624] text-slate-300 border border-[#1e2d42] font-semibold text-[10px] leading-tight text-center hover:border-sky-400/40 transition-colors">
+            <button id="modal-view-pill-2" data-slide-btn="true" onclick="playCockpitSfx('slide'); selectModalView(2)" class="py-2 px-1.5 rounded-xl bg-[#0e1624] text-slate-300 border border-[#1e2d42] font-semibold text-[10px] leading-tight text-center hover:border-sky-400/40 transition-colors">
               Photo 3
             </button>
-            <button id="modal-view-pill-3" onclick="selectModalView(3)" class="py-2 px-1.5 rounded-xl bg-[#0e1624] text-slate-300 border border-[#1e2d42] font-semibold text-[10px] leading-tight text-center hover:border-sky-400/40 transition-colors">
+            <button id="modal-view-pill-3" data-slide-btn="true" onclick="playCockpitSfx('slide'); selectModalView(3)" class="py-2 px-1.5 rounded-xl bg-[#0e1624] text-slate-300 border border-[#1e2d42] font-semibold text-[10px] leading-tight text-center hover:border-sky-400/40 transition-colors">
               Photo 4
             </button>
           </div>
@@ -2906,16 +3221,6 @@
       }).join('');
     }
 
-    function stepLightbox(delta) {
-      lightboxIndex = (lightboxIndex + delta + 4) % 4;
-      renderLightbox();
-    }
-
-    function setLightboxIndex(idx) {
-      lightboxIndex = idx;
-      renderLightbox();
-    }
-
     function closeLightbox() {
       document.getElementById('lightbox-modal').classList.add('hidden');
     }
@@ -2987,7 +3292,7 @@
         perfMain.classList.remove('hidden');
         resetBtn.classList.remove('hidden');
         resetBtn.classList.add('flex');
-        subtitle.textContent = 'ONBOARD TAKEOFF PERFORMANCE (OPT)';
+        subtitle.textContent = 'ONBOARD TAKEOFF, LANDING & TOD OPT';
         badge.textContent = 'EFB PERF PLANNER';
         btnPerf.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 transition-colors relative';
         recalcPerformance();
@@ -2996,7 +3301,7 @@
         logFlightBtn.classList.remove('hidden');
         logFlightBtn.classList.add('flex');
         subtitle.textContent = 'PILOT COMMAND LOGBOOK & GLOBAL STATS';
-        badge.textContent = 'GRADE 4 • CAPTAIN';
+        badge.textContent = `${pilotProfile.grade} • ${pilotProfile.homeHub}`;
         btnProfile.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl bg-sky-500/20 text-sky-300 border border-sky-400/60 transition-all shadow-[0_0_16px_rgba(56,189,248,0.28)]';
         renderPilotProfile();
       } else if (tab === 'routes') {
@@ -3033,7 +3338,7 @@
 
     /**
      * =========================================================================
-     * EFB ONBOARD PERFORMANCE TOOL (OPT) + AUTOMATIC LIVE METAR ENGINE
+     * EFB ONBOARD PERFORMANCE TOOL (OPT) + LANDING + TOD + LIVE METAR
      * =========================================================================
      */
     function initPerformancePlanner() {
@@ -3126,7 +3431,6 @@
       recalcPerformance();
     }
 
-    // Automatically fetches Live METAR whenever an airport is selected!
     function onPerfAirportChange(triggerCalc = true, autoFetchMetar = true) {
       const icao = document.getElementById('perf-airport-select').value;
       const ap = AIRPORTS_DB.find(a => a.icao === icao) || AIRPORTS_DB[0];
@@ -3552,6 +3856,174 @@
         dTitle.textContent = 'DISPATCH APPROVED';
         dSub.textContent = 'All weight, crosswind, and runway margin limits satisfied.';
       }
+
+      // Sync Landing Weight default & recalculate Landing OPT + TOD
+      const ldgInput = document.getElementById('ldg-wt-num');
+      if (ldgInput) {
+        const estLdg = Math.min(ac.mlwKg, Math.max(oewKg, Math.round(towKg - fuelKg * 0.72)));
+        ldgInput.value = estLdg;
+      }
+      recalcLandingAndTod();
+    }
+
+    function recalcLandingAndTod() {
+      const ac = getSelectedPerfAircraft();
+      const ldgWt = Number(document.getElementById('ldg-wt-num')?.value) || ac.mlwKg;
+      const abSetting = document.getElementById('ldg-autobrake')?.value || 'MED';
+      const ldgSurf = document.getElementById('ldg-surface')?.value || 'DRY';
+
+      const baseVref = parseInt(ac.runway.vref.split('–')[0], 10) || 135;
+      const wtRatio = Math.max(0.65, Math.min(1.15, ldgWt / ac.mlwKg));
+      const vref = Math.round(baseVref * (0.9 + wtRatio * 0.12));
+      const vapp = vref + 5;
+
+      const ldgMatch = ac.runway.landing.match(/\(([\d,]+)\s*ft\)/);
+      const baseLdgFt = ldgMatch ? Number(ldgMatch[1].replace(/,/g, '')) : 5500;
+      const abFactor = abSetting === 'MAX' ? 0.84 : abSetting === 'MED' ? 1.0 : 1.18;
+      const surfFactor = ldgSurf === 'DRY' ? 1.0 : ldgSurf === 'WET' ? 1.22 : 1.42;
+      const stopDistFt = Math.round(baseLdgFt * Math.pow(wtRatio, 1.1) * abFactor * surfFactor);
+
+      const vrefEl = document.getElementById('out-ldg-vref');
+      const vappEl = document.getElementById('out-ldg-vapp');
+      const distEl = document.getElementById('out-ldg-dist');
+      if (vrefEl) vrefEl.textContent = `${vref} kt`;
+      if (vappEl) vappEl.textContent = `${vapp} kt`;
+      if (distEl) distEl.textContent = `${formatNum(stopDistFt)} ft`;
+
+      const crzAlt = Number(document.getElementById('tod-cruise-alt')?.value) || 38000;
+      const tgtAlt = Number(document.getElementById('tod-target-alt')?.value) || 3000;
+      const descGs = Math.max(100, Number(document.getElementById('tod-gs-kts')?.value) || 440);
+
+      const altToLose = Math.max(0, crzAlt - tgtAlt);
+      const todNm = Math.round((altToLose / 1000) * 3.15);
+      const targetVs = Math.round((descGs / 60) * 318);
+      const descMins = Math.max(1, Math.round((todNm / descGs) * 60));
+
+      const todDistEl = document.getElementById('out-tod-dist');
+      const todVsEl = document.getElementById('out-tod-vs');
+      const todTimeEl = document.getElementById('out-tod-time');
+      if (todDistEl) todDistEl.textContent = `${todNm} NM`;
+      if (todVsEl) todVsEl.textContent = `-${formatNum(targetVs)} fpm`;
+      if (todTimeEl) todTimeEl.textContent = `${descMins} mins`;
+    }
+
+    // Airport Coordinates for Quick Route Fuel & Distance Estimator
+    const AIRPORT_COORDS = {
+      VABB: [19.09, 72.87], VIDP: [28.56, 77.10], VOBL: [13.20, 77.71], OMDB: [25.25, 55.36],
+      OTHH: [25.27, 51.61], EGLL: [51.47, -0.45], LFPG: [49.01, 2.55], EDDF: [50.03, 8.57],
+      KJFK: [40.64, -73.78], KLAX: [33.94, -118.41], KSFO: [37.62, -122.38], CYYZ: [43.68, -79.63],
+      WSSS: [1.36, 103.99], VHHH: [22.31, 113.91], ZGGG: [23.39, 113.30], ZGSZ: [22.64, 113.81],
+      RCTP: [25.08, 121.23], RPLL: [14.51, 121.02], VTBS: [13.69, 100.75], VTSP: [8.11, 98.31],
+      RJTT: [35.55, 139.78], RJAA: [35.76, 140.39], RKSI: [37.46, 126.44], YSSY: [-33.95, 151.18],
+      NZAA: [-37.01, 174.79], EHAM: [52.31, 4.76], SBGR: [-23.43, -46.47], FACT: [-33.97, 18.60]
+    };
+
+    function initRouteTools() {
+      const sel = document.getElementById('qfuel-ac');
+      if (sel) {
+        sel.innerHTML = AIRCRAFT_FLEET.map(ac => `<option value="${ac.id}">${ac.icao}</option>`).join('');
+        sel.value = 'b789';
+      }
+      const savedSbUser = localStorage.getItem('if_simbrief_user_v1');
+      const sbInput = document.getElementById('simbrief-username-input');
+      if (savedSbUser && sbInput) sbInput.value = savedSbUser;
+      calcQuickRouteFuel();
+    }
+
+    function calcQuickRouteFuel() {
+      const dep = (document.getElementById('qfuel-dep')?.value || '').trim().toUpperCase();
+      const arr = (document.getElementById('qfuel-arr')?.value || '').trim().toUpperCase();
+      const acId = document.getElementById('qfuel-ac')?.value || 'b789';
+      const ac = AIRCRAFT_FLEET.find(a => a.id === acId) || AIRCRAFT_FLEET[0];
+
+      let distNm = 1200;
+      if (AIRPORT_COORDS[dep] && AIRPORT_COORDS[arr]) {
+        const [lat1, lon1] = AIRPORT_COORDS[dep];
+        const [lat2, lon2] = AIRPORT_COORDS[arr];
+        const R = 3440.065;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        distNm = Math.max(50, Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))));
+      } else if (dep && arr && dep !== arr) {
+        distNm = 1450;
+      }
+
+      const totalHrs = distNm / Math.max(120, ac.cruiseKts * 0.94) + 0.35;
+      const hrs = Math.floor(totalHrs);
+      const mins = Math.round((totalHrs - hrs) * 60);
+      const tripFuel = Math.round((distNm / ac.rangeNm) * ac.maxFuelKg * 0.88);
+      const reserveFuel = Math.round(ac.maxFuelKg * 0.08);
+      const blockFuel = Math.min(ac.maxFuelKg, tripFuel + reserveFuel);
+
+      document.getElementById('qfuel-dist').textContent = `${formatNum(distNm)} NM`;
+      document.getElementById('qfuel-time').textContent = `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
+      document.getElementById('qfuel-kg').textContent = `${formatNum(blockFuel)} kg`;
+    }
+
+    async function importLatestSimBriefOFP() {
+      const username = (document.getElementById('simbrief-username-input')?.value || '').trim();
+      if (!username) {
+        showComingSoon('Username Required', 'Apna SimBrief Username enter karein taaki latest flight plan fetch ho sake.');
+        return;
+      }
+      localStorage.setItem('if_simbrief_user_v1', username);
+
+      const btn = document.getElementById('sb-import-btn');
+      const origText = btn.textContent;
+      btn.textContent = 'Fetching...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`https://www.simbrief.com/api/xml.fetcher.php?username=${encodeURIComponent(username)}&json=1`);
+        if (!res.ok) throw new Error('SimBrief fetch failed');
+        const data = await res.json();
+        if (!data?.origin?.icao_code) throw new Error('No active OFP found');
+
+        const dep = data.origin.icao_code;
+        const arr = data.destination.icao_code;
+        const acIcao = (data.aircraft?.icaocode || 'B77W').toUpperCase();
+        const fltNo = `${data.general?.icao_airline || 'IF'}${data.general?.flight_number || '101'}`;
+        const distNm = Number(data.general?.route_distance) || 1000;
+        const eteSecs = Number(data.times?.est_time_enroute) || 7200;
+        const hrs = Math.floor(eteSecs / 3600);
+        const mins = Math.round((eteSecs % 3600) / 60);
+        const cruiseFL = `FL${Math.round((Number(data.general?.initial_altitude) || 36000) / 100)}`;
+        const fuelKg = Number(data.fuel?.plan_ramp) || 25000;
+        const wpt = data.general?.route || `${dep} DCT ${arr}`;
+
+        const importedRoute = {
+          id: 'custom-va-' + Date.now(),
+          type: 'va',
+          airline: `${username} (SimBrief OFP)`,
+          code: data.general?.icao_airline || 'SBR',
+          callsign: fltNo,
+          flightNo: fltNo,
+          dep,
+          depName: data.origin.name || dep,
+          arr,
+          arrName: data.destination.name || arr,
+          aircraftIcao: acIcao,
+          aircraftName: data.aircraft?.name || acIcao,
+          distanceNm: distNm,
+          blockTime: `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`,
+          cruiseFL,
+          rankTag: `SimBrief OFP • Ramp Fuel ${formatNum(fuelKg)} kg`,
+          estFuelKg: fuelKg,
+          waypoints: wpt
+        };
+
+        customVaRoutes.unshift(importedRoute);
+        localStorage.setItem('if_custom_va_routes_v1', JSON.stringify(customVaRoutes));
+        switchRouteMode('va');
+        playCockpitSfx('dispatch');
+        showComingSoon('SimBrief OFP Imported!', `${fltNo} (${dep} → ${arr} • ${acIcao}) aapke My VA Routes mein save ho gaya hai!`);
+      } catch (err) {
+        showComingSoon('SimBrief OFP Not Found', 'Username check karein ya pehle SimBrief par ek flight plan generate karein.');
+      } finally {
+        btn.textContent = origText;
+        btn.disabled = false;
+      }
     }
 
     function copyPerfBriefing() {
@@ -3609,7 +4081,7 @@
 
     /**
      * =========================================================================
-     * PILOT PROFILE, LAST FLIGHT ANALYSIS & GLOBAL STATS HUB (CENTER TAB)
+     * PILOT PROFILE (FRESH 0 START + EDITABLE IDENTITY & LOGBOOK)
      * =========================================================================
      */
     const AIRPORT_GEO_MAP = {
@@ -3645,18 +4117,55 @@
 
     const ALL_CONTINENTS = ['Asia', 'Europe', 'North America', 'Oceania', 'South America', 'Africa'];
 
-    const DEFAULT_FLIGHT_LOGS = [
-      { id: 'flt-108', date: 'Today • 13:45Z', flightNo: 'AI131', airline: 'Air India Virtual', dep: 'VABB', arr: 'EGLL', aircraftIcao: 'B789', distanceNm: 3896, hours: 9.2, landingFpm: -108, cruiseFL: 'FL380', fuelUsedKg: 51800, rwy: '27R', onTime: true },
-      { id: 'flt-107', date: 'Yesterday • 18:20Z', flightNo: 'EK500', airline: 'Emirates Virtual', dep: 'OMDB', arr: 'VABB', aircraftIcao: 'A388', distanceNm: 1042, hours: 2.9, landingFpm: -134, cruiseFL: 'FL390', fuelUsedKg: 32400, rwy: '27', onTime: true },
-      { id: 'flt-106', date: '02 Dec • 09:10Z', flightNo: '6E1401', airline: 'IndiGo Virtual', dep: 'VABB', arr: 'OMDB', aircraftIcao: 'A21N', distanceNm: 1042, hours: 3.0, landingFpm: -96, cruiseFL: 'FL360', fuelUsedKg: 8900, rwy: '30R', onTime: true },
-      { id: 'flt-105', date: '30 Nov • 21:05Z', flightNo: 'AI101', airline: 'Air India Virtual', dep: 'VIDP', arr: 'KJFK', aircraftIcao: 'B77W', distanceNm: 6364, hours: 14.4, landingFpm: -148, cruiseFL: 'FL360', fuelUsedKg: 114200, rwy: '31L', onTime: true },
-      { id: 'flt-104', date: '28 Nov • 11:30Z', flightNo: 'QR920', airline: 'Qatar Virtual', dep: 'OTHH', arr: 'NZAA', aircraftIcao: 'B77L', distanceNm: 7848, hours: 16.3, landingFpm: -121, cruiseFL: 'FL390', fuelUsedKg: 146500, rwy: '23L', onTime: true },
-      { id: 'flt-103', date: '25 Nov • 16:40Z', flightNo: 'LH756', airline: 'Lufthansa Virtual', dep: 'EDDF', arr: 'VABB', aircraftIcao: 'B748', distanceNm: 3550, hours: 8.3, landingFpm: -162, cruiseFL: 'FL370', fuelUsedKg: 86100, rwy: '27', onTime: true },
-      { id: 'flt-102', date: '22 Nov • 07:15Z', flightNo: 'EK500', airline: 'Emirates Virtual', dep: 'OMDB', arr: 'VABB', aircraftIcao: 'A388', distanceNm: 1042, hours: 2.8, landingFpm: -115, cruiseFL: 'FL390', fuelUsedKg: 31900, rwy: '27', onTime: true },
-      { id: 'flt-101', date: '19 Nov • 14:00Z', flightNo: 'BA139', airline: 'British Airways', dep: 'EGLL', arr: 'VABB', aircraftIcao: 'A359', distanceNm: 3896, hours: 9.1, landingFpm: -88, cruiseFL: 'FL390', fuelUsedKg: 51200, rwy: '27', onTime: true }
-    ];
+    const DEFAULT_PILOT_PROFILE = {
+      name: 'Captain Command',
+      badge: 'CPT',
+      grade: 'GRADE 1',
+      homeHub: 'VABB',
+      bio: 'Infinite Flight Pilot • Personal Telemetry Logbook'
+    };
 
-    let pilotLogs = JSON.parse(localStorage.getItem('if_pilot_logs_v1') || 'null') || DEFAULT_FLIGHT_LOGS;
+    let pilotProfile = JSON.parse(localStorage.getItem('if_pilot_identity_v1') || 'null') || DEFAULT_PILOT_PROFILE;
+    let pilotLogs = JSON.parse(localStorage.getItem('if_pilot_logs_v2') || '[]');
+
+    function openEditProfileModal() {
+      document.getElementById('prof-edit-name').value = pilotProfile.name || 'Captain Command';
+      document.getElementById('prof-edit-badge').value = pilotProfile.badge || 'CPT';
+      document.getElementById('prof-edit-grade').value = pilotProfile.grade || 'GRADE 1';
+      document.getElementById('prof-edit-hub').value = pilotProfile.homeHub || 'VABB';
+      document.getElementById('prof-edit-bio').value = pilotProfile.bio || '';
+      document.getElementById('edit-profile-modal').classList.remove('hidden');
+    }
+
+    function closeEditProfileModal() {
+      document.getElementById('edit-profile-modal').classList.add('hidden');
+    }
+
+    function savePilotProfileSettings(event) {
+      event.preventDefault();
+      pilotProfile = {
+        name: document.getElementById('prof-edit-name').value.trim() || 'Captain Command',
+        badge: (document.getElementById('prof-edit-badge').value.trim() || 'CPT').toUpperCase(),
+        grade: document.getElementById('prof-edit-grade').value || 'GRADE 1',
+        homeHub: (document.getElementById('prof-edit-hub').value.trim() || 'VABB').toUpperCase(),
+        bio: document.getElementById('prof-edit-bio').value.trim() || 'Infinite Flight Pilot • Personal Logbook'
+      };
+      localStorage.setItem('if_pilot_identity_v1', JSON.stringify(pilotProfile));
+      closeEditProfileModal();
+      playCockpitSfx('chime');
+      document.getElementById('header-badge').textContent = `${pilotProfile.grade} • ${pilotProfile.homeHub}`;
+      renderPilotProfile();
+      showComingSoon('Profile Updated!', `Welcome aboard, ${pilotProfile.name} (${pilotProfile.grade})!`);
+    }
+
+    function resetAllFlightLogsToZero() {
+      pilotLogs = [];
+      localStorage.setItem('if_pilot_logs_v2', JSON.stringify(pilotLogs));
+      closeEditProfileModal();
+      playCockpitSfx('switch_off');
+      renderPilotProfile();
+      showComingSoon('Logbook Cleared', 'Saare stats 0.0h par reset ho gaye hain. Apni pehli flight + Log Flight se add karein!');
+    }
 
     function getGeoInfo(icao) {
       const code = (icao || '').toUpperCase();
@@ -3718,7 +4227,7 @@
       };
 
       pilotLogs.unshift(newEntry);
-      localStorage.setItem('if_pilot_logs_v1', JSON.stringify(pilotLogs));
+      localStorage.setItem('if_pilot_logs_v2', JSON.stringify(pilotLogs));
 
       event.target.reset();
       closeLogFlightModal();
@@ -3734,9 +4243,108 @@
       const totalFlights = pilotLogs.length;
       const totalHours = pilotLogs.reduce((sum, f) => sum + Number(f.hours || 0), 0);
       const totalDist = pilotLogs.reduce((sum, f) => sum + Number(f.distanceNm || 0), 0);
-      const avgFpm = totalFlights > 0
-        ? Math.round(pilotLogs.reduce((sum, f) => sum + Number(f.landingFpm || -130), 0) / totalFlights)
-        : -120;
+      const avgFpmDisplay = totalFlights > 0
+        ? Math.round(pilotLogs.reduce((sum, f) => sum + Number(f.landingFpm || 0), 0) / totalFlights)
+        : '--';
+
+      const headerCardHTML = `
+        <section class="cockpit-panel rounded-2xl p-4 relative overflow-hidden">
+          <div class="flex items-center justify-between gap-2 mb-3.5">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 p-0.5 shadow-lg shrink-0">
+                <div class="w-full h-full rounded-[14px] bg-[#070d19] flex items-center justify-center text-sky-400 font-mono font-extrabold text-base">
+                  ${pilotProfile.badge}
+                </div>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h2 class="text-base font-extrabold text-white tracking-tight truncate">${pilotProfile.name}</h2>
+                  <span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-[9px] font-extrabold text-amber-300 shrink-0">${pilotProfile.grade}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5 truncate">${pilotProfile.bio}</p>
+              </div>
+            </div>
+            <button onclick="openEditProfileModal()" class="px-2.5 py-1.5 rounded-xl bg-[#070d19] border border-[#1e2d42] hover:border-sky-400/50 text-[11px] font-bold text-sky-300 shrink-0 flex items-center gap-1">
+              <span>✎</span>
+              <span>Edit</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42] text-center">
+            <div>
+              <span class="block text-[9px] uppercase text-slate-400 font-semibold">Total Hrs</span>
+              <span class="font-mono text-sm font-extrabold text-white mt-0.5 block">${totalHours.toFixed(1)}h</span>
+            </div>
+            <div class="border-x border-[#1e2d42]">
+              <span class="block text-[9px] uppercase text-slate-400 font-semibold">Sectors</span>
+              <span class="font-mono text-sm font-extrabold text-sky-400 mt-0.5 block">${totalFlights}</span>
+            </div>
+            <div class="border-r border-[#1e2d42]">
+              <span class="block text-[9px] uppercase text-slate-400 font-semibold">Distance</span>
+              <span class="font-mono text-sm font-extrabold text-amber-300 mt-0.5 block">${(totalDist / 1000).toFixed(1)}k</span>
+            </div>
+            <div>
+              <span class="block text-[9px] uppercase text-slate-400 font-semibold">Avg TD</span>
+              <span class="font-mono text-sm font-extrabold text-emerald-400 mt-0.5 block">${avgFpmDisplay}</span>
+            </div>
+          </div>
+        </section>
+      `;
+
+      if (totalFlights === 0) {
+        container.innerHTML = `
+          ${headerCardHTML}
+
+          <section class="cockpit-panel rounded-2xl p-5 border-sky-400/35 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-sky-400 mx-auto">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold text-white">No Flights Logged Yet</h3>
+              <p class="text-xs text-slate-400 mt-1 max-w-[290px] mx-auto leading-relaxed">
+                Aapka logbook abhi bilkul fresh (0.0h) hai. Jab aap Infinite Flight mein apni pehli flight complete karein, toh neeche <strong class="text-sky-300">+ Log First Flight</strong> par tap karke record karein!
+              </p>
+            </div>
+            <button onclick="openLogFlightModal()" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-600 text-slate-950 font-extrabold text-xs tracking-wide shadow-lg active:scale-[0.99] transition">
+              + LOG YOUR FIRST FLIGHT
+            </button>
+          </section>
+
+          <section class="cockpit-panel rounded-2xl p-3.5">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-1.5 h-4 rounded-full bg-purple-400"></span>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">World Map & Regions</h3>
+              </div>
+              <span class="font-mono text-[10px] text-slate-400">0/6 CONTINENTS</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+              <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
+                <span class="font-mono text-base font-extrabold text-sky-400 block">0</span>
+                <span class="text-[9px] uppercase text-slate-400 font-bold">Airports</span>
+              </div>
+              <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
+                <span class="font-mono text-base font-extrabold text-amber-300 block">0</span>
+                <span class="text-[9px] uppercase text-slate-400 font-bold">Countries</span>
+              </div>
+              <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
+                <span class="font-mono text-base font-extrabold text-emerald-400 block">0 / 6</span>
+                <span class="text-[9px] uppercase text-slate-400 font-bold">Continents</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${ALL_CONTINENTS.map(cont => `
+                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold border bg-[#070d19] text-slate-500 border-[#1e2d42]">
+                  ○ ${cont}
+                </span>
+              `).join('')}
+            </div>
+          </section>
+        `;
+        return;
+      }
 
       const last = pilotLogs[0];
       const lastDepGeo = getGeoInfo(last.dep);
@@ -3781,43 +4389,7 @@
       const visitedContinents = Array.from(visitedContinentsSet);
 
       container.innerHTML = `
-        <section class="cockpit-panel rounded-2xl p-4 relative overflow-hidden">
-          <div class="flex items-center justify-between mb-3.5">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 p-0.5 shadow-lg">
-                <div class="w-full h-full rounded-[14px] bg-[#070d19] flex items-center justify-center text-sky-400 font-mono font-extrabold text-base">
-                  CPT
-                </div>
-              </div>
-              <div>
-                <div class="flex items-center gap-1.5">
-                  <h2 class="text-base font-extrabold text-white tracking-tight">Captain Command</h2>
-                  <span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-[9px] font-extrabold text-amber-300">GRADE 4</span>
-                </div>
-                <p class="text-[11px] text-slate-400 mt-0.5">IFVARB Active Pilot • Live Telemetry Logbook</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-4 gap-2 bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42] text-center">
-            <div>
-              <span class="block text-[9px] uppercase text-slate-400 font-semibold">Total Hrs</span>
-              <span class="font-mono text-sm font-extrabold text-white mt-0.5 block">${totalHours.toFixed(1)}h</span>
-            </div>
-            <div class="border-x border-[#1e2d42]">
-              <span class="block text-[9px] uppercase text-slate-400 font-semibold">Sectors</span>
-              <span class="font-mono text-sm font-extrabold text-sky-400 mt-0.5 block">${totalFlights}</span>
-            </div>
-            <div class="border-r border-[#1e2d42]">
-              <span class="block text-[9px] uppercase text-slate-400 font-semibold">Distance</span>
-              <span class="font-mono text-sm font-extrabold text-amber-300 mt-0.5 block">${(totalDist / 1000).toFixed(1)}k</span>
-            </div>
-            <div>
-              <span class="block text-[9px] uppercase text-slate-400 font-semibold">Avg TD</span>
-              <span class="font-mono text-sm font-extrabold text-emerald-400 mt-0.5 block">${avgFpm}</span>
-            </div>
-          </div>
-        </section>
+        ${headerCardHTML}
 
         <section class="cockpit-panel rounded-2xl p-3.5 border-sky-400/35">
           <div class="flex items-center justify-between mb-3">
@@ -4231,6 +4803,11 @@
       const r = allRoutes.find(item => item.id === routeId);
       if (!r) return;
 
+      currentRouteModalObj = r;
+      currentRoutePhotoIdx = 0;
+      renderRouteModalPhotoCard();
+      fetchAirlineAircraftPhotosForRoute(r);
+
       const isVa = r.type === 'va';
       const distKm = Math.round(r.distanceNm * 1.852);
       document.getElementById('rd-mode-badge').textContent = isVa ? 'VA PUBLISHED ROSTER' : 'REAL-WORLD SCHEDULE';
@@ -4329,6 +4906,7 @@
 
     function closeRouteDetailModal() {
       document.getElementById('route-detail-modal').classList.add('hidden');
+      currentRouteModalObj = null;
     }
 
     function copyRouteString(wpt) {
@@ -4390,7 +4968,6 @@
       document.getElementById('add-route-modal').classList.add('hidden');
     }
 
-    // Waypoint / IFVARB Smart Route Parser
     function parseWaypointPaste() {
       const raw = (document.getElementById('va-smart-paste')?.value || '').trim();
       const statusEl = document.getElementById('va-parse-status');
@@ -4994,11 +5571,13 @@
 
     // Boot Application
     window.addEventListener('DOMContentLoaded', () => {
+      preloadCustomSounds();
       updateSoundToggleUI();
       updateFavHeaderUI();
       renderCategoryPills();
       renderAircraftList();
       initPerformancePlanner();
+      initRouteTools();
       updateRouteModeCounts();
       renderRouteAirlinePills();
       renderRoutesList();
