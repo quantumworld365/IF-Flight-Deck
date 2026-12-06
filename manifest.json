@@ -9,7 +9,7 @@
   "theme_color": "#070d19",
   "icons": [
     {
-      "src": "/IF-Flight-Deck/airplane.png",
+      "src": "/IF-Flight-Deck/icon.png",
       "sizes": "192x192 512x512",
       "type": "image/png",
       "purpose": "any"
