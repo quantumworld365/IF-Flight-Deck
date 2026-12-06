@@ -9,7 +9,7 @@
   "theme_color": "#070d19",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "airplane.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
