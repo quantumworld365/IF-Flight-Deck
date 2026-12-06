@@ -220,7 +220,7 @@
       </div>
     </main>
 
-    <!-- TAB 2: Onboard Performance Tool (OPT / Takeoff, Landing & TOD Planner) -->
+    <!-- TAB 2: Onboard Performance Tool (OPT / Takeoff, Landing, TOD, Charts & Holding) -->
     <main id="tab-perf" class="hidden flex-1 px-4 pt-3 pb-28 space-y-4">
       <section class="cockpit-panel rounded-2xl p-3.5">
         <div class="flex items-center justify-between mb-3">
@@ -297,19 +297,27 @@
         </div>
       </section>
 
-      <!-- 2. Departure Airport, Runway & Live METAR Weather Card -->
+      <!-- 2. Departure Airport, Runway, Live METAR & Airport ILS Charts Card -->
       <section class="cockpit-panel rounded-2xl p-3.5">
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center gap-2">
-            <span class="w-1.5 h-4 rounded-full bg-amber-400"></span>
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">2. Runway & Surface Weather</h2>
+        <div class="flex items-center justify-between mb-3 gap-1.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-1.5 h-4 rounded-full bg-amber-400 shrink-0"></span>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400 truncate">2. Runway & Weather</h2>
           </div>
-          <button id="fetch-metar-btn" onclick="fetchLiveMetar(false)" class="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/45 text-[10px] font-bold text-sky-300 hover:bg-sky-500/30 transition flex items-center gap-1">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
-            </svg>
-            <span>Fetch Live METAR</span>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="openAirportChartsModal(document.getElementById('perf-airport-select').value)" class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 text-[10px] font-bold text-amber-300 hover:bg-amber-500/30 transition flex items-center gap-1">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/>
+              </svg>
+              <span>ILS / Charts</span>
+            </button>
+            <button id="fetch-metar-btn" onclick="fetchLiveMetar(false)" class="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/45 text-[10px] font-bold text-sky-300 hover:bg-sky-500/30 transition flex items-center gap-1">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+              </svg>
+              <span>METAR</span>
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-5 gap-2 mb-2.5">
@@ -598,6 +606,65 @@
           </div>
         </div>
       </section>
+
+      <!-- 6. In-Flight Fuel Endurance & Holding Pattern Entry Calculator -->
+      <section class="cockpit-panel rounded-2xl p-3.5 border-sky-400/35">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-sky-400"></span>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">6. Fuel Endurance & Holding Entry</h2>
+          </div>
+          <span class="font-mono text-[10px] text-slate-400">IN-FLIGHT EFB</span>
+        </div>
+
+        <!-- Fuel Endurance Row -->
+        <div class="bg-[#070d19] p-3 rounded-xl border border-[#1e2d42] mb-3">
+          <span class="block text-[9px] font-bold uppercase tracking-wider text-emerald-400 mb-2">Remaining Fuel Endurance</span>
+          <div class="grid grid-cols-3 gap-2 items-center">
+            <div>
+              <label class="block text-[9px] text-slate-400 uppercase mb-1">Fuel Rem (kg)</label>
+              <input id="end-fuel-rem" type="number" min="10" max="260000" step="100" value="18500" oninput="recalcEnduranceAndHolding()" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs font-bold text-white" />
+            </div>
+            <div>
+              <label class="block text-[9px] text-slate-400 uppercase mb-1">Burn (kg/hr)</label>
+              <input id="end-fuel-flow" type="number" min="10" max="30000" step="100" value="6800" oninput="recalcEnduranceAndHolding()" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs font-bold text-amber-300" />
+            </div>
+            <div class="bg-[#0e1624] p-2 rounded-lg border border-emerald-400/35 text-center">
+              <span class="block text-[8px] text-slate-400 uppercase">Endurance</span>
+              <span id="out-endurance-time" class="font-mono text-xs font-extrabold text-emerald-300 block mt-0.5">02h 43m</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Holding Pattern Entry Row -->
+        <div class="bg-[#070d19] p-3 rounded-xl border border-[#1e2d42]">
+          <span class="block text-[9px] font-bold uppercase tracking-wider text-amber-400 mb-2">ATC Holding Pattern Entry Helper</span>
+          <div class="grid grid-cols-3 gap-2 mb-2.5">
+            <div>
+              <label class="block text-[9px] text-slate-400 uppercase mb-1">Acft HDG (°)</label>
+              <input id="hold-ac-hdg" type="number" min="1" max="360" value="270" oninput="recalcEnduranceAndHolding()" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs font-bold text-white" />
+            </div>
+            <div>
+              <label class="block text-[9px] text-slate-400 uppercase mb-1">Inbound CRS (°)</label>
+              <input id="hold-inb-crs" type="number" min="1" max="360" value="090" oninput="recalcEnduranceAndHolding()" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs font-bold text-sky-300" />
+            </div>
+            <div>
+              <label class="block text-[9px] text-slate-400 uppercase mb-1">Turn Dir</label>
+              <select id="hold-turn-dir" onchange="recalcEnduranceAndHolding()" class="w-full bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs font-bold text-amber-300">
+                <option value="R" selected>RIGHT (Std)</option>
+                <option value="L">LEFT (Non-Std)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-center justify-between bg-[#0e1624] px-3 py-2 rounded-lg border border-sky-400/35">
+            <div>
+              <span class="block text-[9px] text-slate-400 uppercase">Recommended Entry</span>
+              <span id="out-hold-entry" class="font-mono text-xs font-extrabold text-sky-300">TEARDROP (OFFSET) ENTRY</span>
+            </div>
+            <span id="out-hold-outb" class="font-mono text-[10px] font-bold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded border border-amber-400/30">OUTB 270°</span>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- TAB 3 (CENTER HOME): Pilot Profile, Last Flight Analysis & Global Stats -->
@@ -822,23 +889,28 @@
     <div id="route-detail-modal" class="hidden fixed inset-0 z-50 flex flex-col justify-end items-center bg-black/85 animate-fade-in">
       <div class="absolute inset-0" onclick="closeRouteDetailModal()"></div>
 
-      <!-- Top Floating Airline + Aircraft Photo Gallery Card (10 Photo Slots - Larger View) -->
+      <!-- Top Floating Airline + Aircraft Photo Gallery Card (10 Photo Slots + In-App Add Photo Button) -->
       <div id="route-top-photo-card" ontouchstart="handleRoutePhotoTouchStart(event)" ontouchend="handleRoutePhotoTouchEnd(event)" class="relative z-10 w-full max-w-[465px] mb-2 bg-[#080f1d] border border-sky-400/45 rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
-        <div class="relative h-64 sm:h-72 w-full bg-[#060d1a] overflow-hidden">
+        <div class="relative h-56 sm:h-64 w-full bg-[#060d1a] overflow-hidden">
           <img id="rd-photo-img" src="" alt="Airline Aircraft" referrerpolicy="no-referrer" class="w-full h-full object-cover transition-opacity duration-200" />
           <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080f1d] via-transparent to-black/45"></div>
 
-          <!-- Top Badges -->
-          <div class="absolute top-3 inset-x-3 flex items-center justify-between z-10">
-            <span id="rd-photo-airline-tag" class="px-2.5 py-1 rounded-full bg-[#070d19]/90 border border-amber-400/45 font-mono text-[10px] font-bold text-amber-300">
+          <!-- Top Badges + In-App Custom Photo URL Button -->
+          <div class="absolute top-3 inset-x-3 flex items-center justify-between z-10 gap-1.5">
+            <span id="rd-photo-airline-tag" class="px-2.5 py-1 rounded-full bg-[#070d19]/90 border border-amber-400/45 font-mono text-[10px] font-bold text-amber-300 truncate">
               AIRLINE • AIRCRAFT
             </span>
-            <span id="rd-photo-counter" class="px-2.5 py-1 rounded-full bg-[#070d19]/90 border border-white/15 font-mono text-[10px] font-bold text-sky-300">
-              1 / 10
-            </span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openCustomPhotoManagerModal('route')" class="px-2.5 py-1 rounded-full bg-sky-500/25 border border-sky-400/50 font-mono text-[10px] font-bold text-sky-200 hover:bg-sky-500/40 transition">
+                + Add Photo
+              </button>
+              <span id="rd-photo-counter" class="px-2.5 py-1 rounded-full bg-[#070d19]/90 border border-white/15 font-mono text-[10px] font-bold text-sky-300">
+                1 / 10
+              </span>
+            </div>
           </div>
 
-          <!-- Prev / Next Photo Arrows (Triggers custom 'slide' sound only) -->
+          <!-- Prev / Next Photo Arrows -->
           <button type="button" data-slide-btn="true" onclick="stepRouteModalPhoto(-1)" aria-label="Previous Photo" class="absolute left-2.5 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[#0b1220]/90 border border-white/20 flex items-center justify-center text-white hover:border-sky-400">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
           </button>
@@ -846,13 +918,13 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
           </button>
 
-          <!-- Bottom Thumbnail Dots (Up to 10 Slots) -->
+          <!-- Bottom Thumbnail Dots -->
           <div id="rd-photo-dots" class="absolute bottom-2.5 inset-x-3 flex items-center justify-center gap-1.5 z-10"></div>
         </div>
       </div>
 
-      <!-- Bottom Route Briefing Card (100% Original Unchanged Layout) -->
-      <div class="relative z-10 w-full max-w-[480px] max-h-[74vh] bg-[#080f1d] border-t sm:border border-amber-400/35 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+      <!-- Bottom Route Briefing Card -->
+      <div class="relative z-10 w-full max-w-[480px] max-h-[60vh] bg-[#080f1d] border-t sm:border border-amber-400/35 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
         <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220]">
           <div class="flex items-center gap-2">
             <span id="rd-mode-badge" class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-[10px] font-bold text-amber-300">VA DISPATCH</span>
@@ -865,6 +937,55 @@
           </button>
         </div>
         <div id="route-detail-body" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3.5"></div>
+      </div>
+    </div>
+
+    <!-- Feature 4: Realistic Jeppesen / Navigraph Airport Chart Plate Modal -->
+    <div id="airport-charts-modal" class="hidden fixed inset-0 z-[55] flex justify-center items-end sm:items-center bg-black/85 animate-fade-in">
+      <div class="absolute inset-0" onclick="closeAirportChartsModal()"></div>
+      <div class="relative w-full max-w-[480px] max-h-[92vh] bg-[#080f1d] border-t sm:border border-amber-400/45 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220]">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-[9px] font-extrabold text-amber-300">JEPPESEN CHART 10-9</span>
+              <span id="chart-modal-coords" class="font-mono text-[9px] text-slate-400">19°05.3'N 072°52.1'E</span>
+            </div>
+            <h3 id="chart-modal-title" class="text-sm font-extrabold text-white mt-0.5">VABB — Mumbai Chhatrapati Shivaji</h3>
+          </div>
+          <button onclick="closeAirportChartsModal()" class="w-8 h-8 rounded-full bg-[#111b2e] border border-white/15 flex items-center justify-center text-white">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+        <div id="airport-charts-body" class="flex-1 overflow-y-auto no-scrollbar p-3.5 space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- Feature 6: In-App Custom Photo URL Manager Modal -->
+    <div id="photo-manager-modal" class="hidden fixed inset-0 z-[58] flex justify-center items-end sm:items-center bg-black/85 animate-fade-in">
+      <div class="absolute inset-0" onclick="closeCustomPhotoManagerModal()"></div>
+      <div class="relative w-full max-w-[480px] max-h-[88vh] bg-[#080f1d] border-t sm:border border-sky-400/45 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220]">
+          <div>
+            <h3 id="pm-modal-title" class="text-sm font-extrabold text-white">Custom Photo Gallery Manager</h3>
+            <p id="pm-modal-sub" class="text-[10px] text-slate-400">Direct image URL paste karke gallery mein save karein</p>
+          </div>
+          <button onclick="closeCustomPhotoManagerModal()" class="w-8 h-8 rounded-full bg-[#111b2e] border border-white/15 flex items-center justify-center text-white">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+        <div class="p-4 space-y-3 overflow-y-auto no-scrollbar">
+          <form onsubmit="addCustomPhotoUrlSubmit(event)" class="flex gap-2">
+            <input id="pm-url-input" type="url" required placeholder="https://example.com/aircraft-photo.jpg" class="flex-1 bg-[#0e1624] border border-[#1e2d42] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-extrabold text-xs shrink-0 active:scale-95 transition">
+              Add URL
+            </button>
+          </form>
+          <div id="pm-saved-list" class="space-y-2"></div>
+        </div>
       </div>
     </div>
 
@@ -1175,25 +1296,15 @@
      */
     const AIRCRAFT_FLEET = [
       {
-        id: 'a388',
-        name: 'Airbus A380-800',
-        manufacturer: 'Airbus',
-        icao: 'A388',
-        wikiQuery: 'Airbus A380-800 Emirates Lufthansa',
+        id: 'a388', name: 'Airbus A380-800', manufacturer: 'Airbus', icao: 'A388', wikiQuery: 'Airbus A380-800 Emirates Lufthansa',
         photos: [
           'https://upload.wikimedia.org/wikipedia/commons/0/09/A6-EDY_A380_Emirates_31_jan_2013_jfk_%288442269364%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/HL7622_-_Korean_Air_Lines_-_Airbus_A380-861_-_ICN.jpg/1280px-HL7622_-_Korean_Air_Lines_-_Airbus_A380-861_-_ICN.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Emirates_Airbus_A380-861_%28A6-EOV%29_landing_at_Manchester_Airport.jpg/1280px-Emirates_Airbus_A380-861_%28A6-EOV%29_landing_at_Manchester_Airport.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
           'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2026/01/lufthansa-a380-ireland.jpg'
         ],
-        category: 'Widebody',
-        wake: 'SUPER (J)',
-        engines: '4× Rolls-Royce Trent 970 / GP7270',
-        airframe: { body: 'doubledeck', engines: 4, tail: 'standard', sweep: 33.5 },
-        liveries: [
-          { airline: 'EMIRATES', reg: 'A6-EEU', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#16a34a', titleColor: '#b45309', nacelle: '#f1f5f9', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg/800px-A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg' },
-          { airline: 'LUFTHANSA', reg: 'D-AIMA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#f59e0b', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#1e1b4b', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        category: 'Widebody', wake: 'SUPER (J)', engines: '4× Rolls-Royce Trent 970 / GP7270',
+        liveries: [{ photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg/800px-A6-EEU_Airbus_A380-861_Emirates_%2814141612537%29.jpg' }, { photoUrl: '' }],
         rangeNm: 8000, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '340 kts / M 0.89', ceilingFt: '43,000 ft', pax: 545,
         mtowKg: 575000, mtowLbs: 1267658, mlwKg: 394000, mlwLbs: 868621, mzfwKg: 369000, maxFuelKg: 253983,
         dimensions: { wingspan: '79.75 m (261 ft)', length: '72.72 m (238 ft)', height: '24.09 m (79 ft)' },
@@ -1209,25 +1320,15 @@
         ifTip: 'Only Code-F (80m) runways and gates fit the A380! Despite its massive weight, its huge wing gives it a surprisingly low Vref around 138 kts. Autoland CAT IIIB capable.'
       },
       {
-        id: 'b748',
-        name: 'Boeing 747-8 Intercontinental',
-        manufacturer: 'Boeing',
-        icao: 'B748',
-        wikiQuery: 'Boeing 747-8 Lufthansa Korean Air',
+        id: 'b748', name: 'Boeing 747-8 Intercontinental', manufacturer: 'Boeing', icao: 'B748', wikiQuery: 'Boeing 747-8 Lufthansa Korean Air',
         photos: [
           'https://i.ytimg.com/vi/lSuf-p0om8M/maxresdefault.jpg',
           'https://www.flightworx.aero/wp-content/uploads/2022/11/ba747mattcarter-copy.jpg',
           'https://images.prismic.io/igspace/811555e0-c335-4787-8abd-01de32aec710_747+1.jpg?auto=compress%2Cformat',
           'https://www.stef747.com/wp-content/uploads/2024/04/IMG_23152-1024x576.jpg'
         ],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '4× GEnx-2B67',
-        airframe: { body: 'hump', engines: 4, tail: 'standard', sweep: 37.5 },
-        liveries: [
-          { airline: 'LUFTHANSA', reg: 'D-ABYA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#0b2240', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'KOREAN AIR', reg: 'HL7630', fuselage: '#0284c7', belly: '#e2e8f0', tailBg: '#0369a1', tailAccent: '#ef4444', titleColor: '#ffffff', nacelle: '#f1f5f9', skyTop: '#1e1b4b', skyBot: '#7c2d12', photoUrl: '' }
-        ],
+        category: 'Widebody', wake: 'HEAVY (H)', engines: '4× GEnx-2B67',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 7730, cruiseMach: 'M 0.855', cruiseKts: 492, vmoMmo: '365 kts / M 0.90', ceilingFt: '43,100 ft', pax: 410,
         mtowKg: 447696, mtowLbs: 987000, mlwKg: 312072, mlwLbs: 688000, mzfwKg: 295289, maxFuelKg: 193280,
         dimensions: { wingspan: '68.40 m (224 ft)', length: '76.30 m (250 ft)', height: '19.40 m (63 ft)' },
@@ -1244,25 +1345,15 @@
         ifTip: 'Because the cockpit sits very high on the upper deck, visual flare height feels higher than it is—trust the radio altimeter callouts (30, 20, 10).'
       },
       {
-        id: 'b77w',
-        name: 'Boeing 777-300ER',
-        manufacturer: 'Boeing',
-        icao: 'B77W',
-        wikiQuery: 'Boeing 777-300ER airline takeoff',
+        id: 'b77w', name: 'Boeing 777-300ER', manufacturer: 'Boeing', icao: 'B77W', wikiQuery: 'Boeing 777-300ER airline takeoff',
         photos: [
           'https://global.discourse-cdn.com/infiniteflight/optimized/4X/7/7/e/77ec8ecf3feaa4f28a174cda16bc0c5133b94b94_2_820x469.jpeg',
           'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2025/09/adobe-express-file-2025-09-19t224632-583.jpg?w=1600&h=900&fit=crop',
           'https://i.insider.com/5cc71d2cc0133529882cbd63?width=700',
           'https://www.shutterstock.com/editorial/image-editorial/M6T9Q72fNeDfcd5aNTc0MjU=/qatar-airways-boeing-777-300er-passenger-airplane-seen-550nw-14509384b.jpg'
         ],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× GE90-115B',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
-        liveries: [
-          { airline: 'QATAR AIRWAYS', reg: 'A7-BEK', fuselage: '#e2e8f0', belly: '#cbd5e1', tailBg: '#7f1d1d', tailAccent: '#f8fafc', titleColor: '#7f1d1d', nacelle: '#7f1d1d', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
-          { airline: 'EMIRATES', reg: 'A6-EGO', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#16a34a', titleColor: '#b45309', nacelle: '#f1f5f9', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        category: 'Widebody', wake: 'HEAVY (H)', engines: '2× GE90-115B',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 7370, cruiseMach: 'M 0.84', cruiseKts: 482, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 396,
         mtowKg: 351534, mtowLbs: 775000, mlwKg: 251290, mlwLbs: 554000, mzfwKg: 237682, maxFuelKg: 145538,
         dimensions: { wingspan: '64.80 m (212 ft)', length: '73.86 m (242 ft)', height: '18.50 m (60 ft)' },
@@ -1279,20 +1370,9 @@
         ifTip: 'Watch your pitch during takeoff rotation and flare—the 73.8m fuselage is prone to tailstrikes above 9.5° pitch on ground contact.'
       },
       {
-        id: 'b77f',
-        name: 'Boeing 777F Freighter',
-        manufacturer: 'Boeing',
-        icao: 'B77F',
-        wikiQuery: 'Boeing 777F FedEx Lufthansa Cargo',
-        photos: ['', '', '', ''],
-        category: 'Military',
-        wake: 'HEAVY (H)',
-        engines: '2× GE90-110B1',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
-        liveries: [
-          { airline: 'FEDEX EXPRESS', reg: 'N854FD', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#4c1d95', tailAccent: '#f97316', titleColor: '#4c1d95', nacelle: '#4c1d95', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
-          { airline: 'LUFTHANSA CARGO', reg: 'D-ALFA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#f59e0b', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'b77f', name: 'Boeing 777F Freighter', manufacturer: 'Boeing', icao: 'B77F', wikiQuery: 'Boeing 777F FedEx Lufthansa Cargo',
+        photos: ['', '', '', ''], category: 'Military', wake: 'HEAVY (H)', engines: '2× GE90-110B1',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 4970, cruiseMach: 'M 0.84', cruiseKts: 485, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 4,
         mtowKg: 347815, mtowLbs: 766800, mlwKg: 260816, mlwLbs: 575000, mzfwKg: 248115, maxFuelKg: 145538,
         dimensions: { wingspan: '64.80 m (212 ft)', length: '63.73 m (209 ft)', height: '18.60 m (61 ft)' },
@@ -1309,20 +1389,9 @@
         ifTip: 'Built on the 777-200LR airframe with strengthened landing gear for 102-tonne cargo payloads—watch MLW on short-sector cargo hops.'
       },
       {
-        id: 'b77l',
-        name: 'Boeing 777-200LR',
-        manufacturer: 'Boeing',
-        icao: 'B77L',
-        wikiQuery: 'Boeing 777-200LR Air India Emirates',
-        photos: ['', '', '', ''],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× GE90-110B1',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
-        liveries: [
-          { airline: 'AIR INDIA', reg: 'VT-ALG', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#f59e0b', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
-          { airline: 'EMIRATES', reg: 'A6-EWA', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#16a34a', titleColor: '#b45309', nacelle: '#f1f5f9', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'b77l', name: 'Boeing 777-200LR', manufacturer: 'Boeing', icao: 'B77L', wikiQuery: 'Boeing 777-200LR Air India Emirates',
+        photos: ['', '', '', ''], category: 'Widebody', wake: 'HEAVY (H)', engines: '2× GE90-110B1',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 8555, cruiseMach: 'M 0.84', cruiseKts: 485, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 317,
         mtowKg: 347452, mtowLbs: 766000, mlwKg: 223168, mlwLbs: 492000, mzfwKg: 209106, maxFuelKg: 162000,
         dimensions: { wingspan: '64.80 m (212 ft)', length: '63.73 m (209 ft)', height: '18.50 m (60 ft)' },
@@ -1339,25 +1408,15 @@
         ifTip: 'The Worldliner ultra-long-range twinjet—capable of 17+ hour nonstop routes like VOBL–KSFO and OTHH–NZAA.'
       },
       {
-        id: 'a35k',
-        name: 'Airbus A350-1000',
-        manufacturer: 'Airbus',
-        icao: 'A35K',
-        wikiQuery: 'Airbus A350-1000 Qatar Cathay British Airways',
+        id: 'a35k', name: 'Airbus A350-1000', manufacturer: 'Airbus', icao: 'A35K', wikiQuery: 'Airbus A350-1000 Qatar Cathay British Airways',
         photos: [
           'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRQFMxQfVh4dM-Mk14wiDEW5uEwzD5cezg4o0MpHo78V9XNZjRxo1QC_fM&s=10',
           'https://www.aircraft.airbus.com/sites/default/files/styles/w640h480/public/2023-12/2019-08_a350-1000_aib_in-flight_0.jpg?itok=JrE218oF',
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Starlux_Airbus_A350-1000_B-58551_departing_Taoyuan_February_2026_0.jpg/1280px-Starlux_Airbus_A350-1000_B-58551_departing_Taoyuan_February_2026_0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/F-HMIB.jpg/1280px-F-HMIB.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail'
         ],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× Rolls-Royce Trent XWB-97',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.9 },
-        liveries: [
-          { airline: 'QATAR AIRWAYS', reg: 'A7-ANA', fuselage: '#e2e8f0', belly: '#cbd5e1', tailBg: '#7f1d1d', tailAccent: '#f8fafc', titleColor: '#7f1d1d', nacelle: '#7f1d1d', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
-          { airline: 'CATHAY PACIFIC', reg: 'B-LXA', fuselage: '#f8fafc', belly: '#065f46', tailBg: '#065f46', tailAccent: '#34d399', titleColor: '#065f46', nacelle: '#065f46', skyTop: '#1e1b4b', skyBot: '#b45309', photoUrl: '' }
-        ],
+        category: 'Widebody', wake: 'HEAVY (H)', engines: '2× Rolls-Royce Trent XWB-97',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 8700, cruiseMach: 'M 0.85', cruiseKts: 490, vmoMmo: '340 kts / M 0.89', ceilingFt: '41,450 ft', pax: 366,
         mtowKg: 319000, mtowLbs: 703275, mlwKg: 236000, mlwLbs: 520291, mzfwKg: 223000, maxFuelKg: 127000,
         dimensions: { wingspan: '64.75 m (212 ft)', length: '73.79 m (242 ft)', height: '17.08 m (56 ft)' },
@@ -1373,20 +1432,9 @@
         ifTip: 'Stretched flagship A350 with 6-wheel main landing gear bogies and 97,000 lbf Trent XWB-97 engines.'
       },
       {
-        id: 'b772',
-        name: 'Boeing 777-200ER',
-        manufacturer: 'Boeing',
-        icao: 'B772',
-        wikiQuery: 'Boeing 777-200ER British Airways United',
-        photos: ['', '', '', ''],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× Trent 895 / GE90-94B',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.6 },
-        liveries: [
-          { airline: 'BRITISH AIRWAYS', reg: 'G-VIIA', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
-          { airline: 'UNITED', reg: 'N794UA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'b772', name: 'Boeing 777-200ER', manufacturer: 'Boeing', icao: 'B772', wikiQuery: 'Boeing 777-200ER British Airways United',
+        photos: ['', '', '', ''], category: 'Widebody', wake: 'HEAVY (H)', engines: '2× Trent 895 / GE90-94B',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 7065, cruiseMach: 'M 0.84', cruiseKts: 484, vmoMmo: '330 kts / M 0.89', ceilingFt: '43,100 ft', pax: 314,
         mtowKg: 297550, mtowLbs: 656000, mlwKg: 213180, mlwLbs: 470000, mzfwKg: 199580, maxFuelKg: 137460,
         dimensions: { wingspan: '60.93 m (199 ft)', length: '63.73 m (209 ft)', height: '18.51 m (60 ft)' },
@@ -1403,20 +1451,9 @@
         ifTip: 'Classic transoceanic 777 variant—lighter and shorter than the 777-300ER, allowing agile operation into shorter runways.'
       },
       {
-        id: 'md11',
-        name: 'McDonnell Douglas MD-11',
-        manufacturer: 'McDonnell Douglas',
-        icao: 'MD11',
-        wikiQuery: 'McDonnell Douglas MD-11 KLM FedEx',
-        photos: ['', '', '', ''],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '3× GE CF6-80C2D1F / PW4460',
-        airframe: { body: 'widebody', engines: 3, tail: 'trijet', sweep: 35.0 },
-        liveries: [
-          { airline: 'FEDEX EXPRESS', reg: 'N584FE', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#4c1d95', tailAccent: '#f97316', titleColor: '#4c1d95', nacelle: '#4c1d95', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
-          { airline: 'KLM', reg: 'PH-KCD', fuselage: '#0284c7', belly: '#e2e8f0', tailBg: '#0369a1', tailAccent: '#ffffff', titleColor: '#ffffff', nacelle: '#f1f5f9', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'md11', name: 'McDonnell Douglas MD-11', manufacturer: 'McDonnell Douglas', icao: 'MD11', wikiQuery: 'McDonnell Douglas MD-11 KLM FedEx',
+        photos: ['', '', '', ''], category: 'Widebody', wake: 'HEAVY (H)', engines: '3× GE CF6-80C2D1F / PW4460',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 6725, cruiseMach: 'M 0.82', cruiseKts: 473, vmoMmo: '365 kts / M 0.87', ceilingFt: '43,000 ft', pax: 293,
         mtowKg: 285990, mtowLbs: 630500, mlwKg: 222940, mlwLbs: 491500, mzfwKg: 204700, maxFuelKg: 117400,
         dimensions: { wingspan: '51.97 m (170 ft)', length: '61.62 m (202 ft)', height: '17.60 m (57 ft)' },
@@ -1431,25 +1468,15 @@
         ifTip: 'Iconic tri-jet with a high approach speed (150+ kts) and smaller horizontal stabilizer. Keep power in until 10 ft and avoid bouncing!'
       },
       {
-        id: 'a359',
-        name: 'Airbus A350-900',
-        manufacturer: 'Airbus',
-        icao: 'A359',
-        wikiQuery: 'Airbus A350-900 airline flight',
+        id: 'a359', name: 'Airbus A350-900', manufacturer: 'Airbus', icao: 'A359', wikiQuery: 'Airbus A350-900 airline flight',
         photos: [
           'https://images.unsplash.com/photo-1787258733188-cd2c506f68b1?q=80&w=1228&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/SWISS_A350_WANDERLUST_ZURICH_AIRPORT_ZRH.jpg/1280px-SWISS_A350_WANDERLUST_ZURICH_AIRPORT_ZRH.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Air_France_Airbus_A350-900_F-HUVJ_taxiing_at_Boston_July_2026.jpg/1280px-Air_France_Airbus_A350-900_F-HUVJ_taxiing_at_Boston_July_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Airbus_A350-941_F-WWCF_MSN002_ILA_Berlin_2016_18.jpg/1280px-Airbus_A350-941_F-WWCF_MSN002_ILA_Berlin_2016_18.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail'
         ],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× Rolls-Royce Trent XWB-84',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.9 },
-        liveries: [
-          { airline: 'AIRBUS HOUSE', reg: 'F-WXWB', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
-          { airline: 'SINGAPORE', reg: '9V-SMA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1e3a8a', tailAccent: '#f59e0b', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#1e1b4b', skyBot: '#b45309', photoUrl: '' }
-        ],
+        category: 'Widebody', wake: 'HEAVY (H)', engines: '2× Rolls-Royce Trent XWB-84',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 8100, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '340 kts / M 0.89', ceilingFt: '43,100 ft', pax: 325,
         mtowKg: 280000, mtowLbs: 617295, mlwKg: 207000, mlwLbs: 456357, mzfwKg: 195700, maxFuelKg: 110500,
         dimensions: { wingspan: '64.75 m (212 ft)', length: '66.80 m (219 ft)', height: '17.05 m (55 ft)' },
@@ -1465,20 +1492,9 @@
         ifTip: 'A350 in Infinite Flight has very clean aerodynamics—start decelerating early before glideslope intercept. Flare gently at 30 ft (+2.5° pitch) for butter landings.'
       },
       {
-        id: 'c17',
-        name: 'Boeing C-17 Globemaster III',
-        manufacturer: 'Boeing',
-        icao: 'C17',
-        wikiQuery: 'Boeing C-17 Globemaster III',
-        photos: ['', '', '', ''],
-        category: 'Military',
-        wake: 'HEAVY (H)',
-        engines: '4× Pratt & Whitney F117-PW-100',
-        airframe: { body: 'cargo', engines: 4, tail: 'ttail', sweep: 25.0 },
-        liveries: [
-          { airline: 'US AIR FORCE', reg: '07-7178', fuselage: '#64748b', belly: '#475569', tailBg: '#475569', tailAccent: '#1e293b', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: '' },
-          { airline: 'INDIAN AIR FORCE', reg: 'CB-8001', fuselage: '#64748b', belly: '#475569', tailBg: '#475569', tailAccent: '#f97316', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'c17', name: 'Boeing C-17 Globemaster III', manufacturer: 'Boeing', icao: 'C17', wikiQuery: 'Boeing C-17 Globemaster III',
+        photos: ['', '', '', ''], category: 'Military', wake: 'HEAVY (H)', engines: '4× Pratt & Whitney F117-PW-100',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 2420, cruiseMach: 'M 0.76', cruiseKts: 450, vmoMmo: '350 kts / M 0.875', ceilingFt: '45,000 ft', pax: 102,
         mtowKg: 265352, mtowLbs: 585000, mlwKg: 204117, mlwLbs: 450000, mzfwKg: 185000, maxFuelKg: 108862,
         dimensions: { wingspan: '51.75 m (169 ft)', length: '53.00 m (174 ft)', height: '16.80 m (55 ft)' },
@@ -1493,25 +1509,15 @@
         ifTip: 'Externally blown flaps allow tactical short-field landings in just 3,500 ft despite being a Heavy strategic transport!'
       },
       {
-        id: 'b78x',
-        name: 'Boeing 787-10 Dreamliner',
-        manufacturer: 'Boeing',
-        icao: 'B78X',
-        wikiQuery: 'Boeing 787-10 Singapore United Etihad',
+        id: 'b78x', name: 'Boeing 787-10 Dreamliner', manufacturer: 'Boeing', icao: 'B78X', wikiQuery: 'Boeing 787-10 Singapore United Etihad',
         photos: [
           'https://aerospaceglobalnews.com/wp-content/uploads/2025/10/AdobeStock_307457506_Editorial_Use_Only-scaled.jpeg',
           'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSKthi3iSakyvxcQlLNbrcYz3baTQKwOAQMD50Q--sRXi5Jg0McXOVeJrc&s=10',
           'https://assets.skiesmag.com/wp-content/uploads/2023/09/Air_Canada_Air_Canada_to_Acquire_18_Boeing_787_10_Dreamliner_Air.jpg',
           'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRVUTiGm-9RsxL9yYL-kALP4PFzIGxp4kJnlooF-cvAn6WOTxWH6FyySSID&s=10'
         ],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× GEnx-1B76 / Trent 1000',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 32.2 },
-        liveries: [
-          { airline: 'SINGAPORE', reg: '9V-SCA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1e3a8a', tailAccent: '#f59e0b', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#2563eb', photoUrl: '' },
-          { airline: 'UNITED', reg: 'N12003', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#1e1b4b', skyBot: '#c2410c', photoUrl: '' }
-        ],
+        category: 'Widebody', wake: 'HEAVY (H)', engines: '2× GEnx-1B76 / Trent 1000',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 6330, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '360 kts / M 0.90', ceilingFt: '41,100 ft', pax: 336,
         mtowKg: 254011, mtowLbs: 560000, mlwKg: 201849, mlwLbs: 445000, mzfwKg: 192777, maxFuelKg: 101456,
         dimensions: { wingspan: '60.12 m (197 ft)', length: '68.28 m (224 ft)', height: '17.02 m (55 ft)' },
@@ -1528,25 +1534,15 @@
         ifTip: 'Longest Dreamliner stretch—watch pitch attitude on flare to avoid tailstrike on the 68.3m fuselage.'
       },
       {
-        id: 'b789',
-        name: 'Boeing 787-9 Dreamliner',
-        manufacturer: 'Boeing',
-        icao: 'B789',
-        wikiQuery: 'Boeing 787-9 Dreamliner airline',
+        id: 'b789', name: 'Boeing 787-9 Dreamliner', manufacturer: 'Boeing', icao: 'B789', wikiQuery: 'Boeing 787-9 Dreamliner airline',
         photos: [
           'https://dmlib.airindia.com/adobe/assets/urn:aaid:aem:670bb28c-248f-437d-aed9-b7d82dc6edfb/as/Air-India-787-9.jpg',
           'https://images.vasystem.org/t_28_x437FDPxN6kz4pOOkBntX0FrM0s4gTDjzowDd0/rt:fill/w:1024/h:576/g:sm/el:1/aHR0cHM6Ly9pbWFnZXMtc3RvcmFnZS52YXN5c3RlbS5vcmcvc3RhcmFsbGlhbmNldmlydHVhbC85YS9jYS85YWNhMDBiN2E4YTNkYThiYzAxNjFiNTgxMTg2NDNiNGRkOWYzY2Uz',
           'https://images.vasystem.org/_j0VR8v8xE6HAahmkUOofJ3RqFJJH3FkDzcoPfvJm5E/rt:fill/g:sm/el:1/aHR0cHM6Ly9pbWFnZXMtc3RvcmFnZS52YXN5c3RlbS5vcmcvc3RhcmFsbGlhbmNldmlydHVhbC82Ni80OC82NjQ4NGM5OGNmMmJkYWY1NWIwYTI4MTg1NWVkOWQyN2MwZGE4Nzg2',
           'https://global.discourse-cdn.com/infiniteflight/optimized/4X/b/d/4/bd4f67c6e31ec0fa5dfdc4ebf804b88c1270b090_2_800x600.jpeg'
         ],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× GEnx-1B / Trent 1000',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 32.2 },
-        liveries: [
-          { airline: 'BRITISH AIRWAYS', reg: 'G-ZBKA', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#2563eb', photoUrl: '' },
-          { airline: 'AIR INDIA', reg: 'VT-ANP', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#f59e0b', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#1e1b4b', skyBot: '#c2410c', photoUrl: '' }
-        ],
+        category: 'Widebody', wake: 'HEAVY (H)', engines: '2× GEnx-1B / Trent 1000',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 7635, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '360 kts / M 0.90', ceilingFt: '43,100 ft', pax: 296,
         mtowKg: 254011, mtowLbs: 560000, mlwKg: 192776, mlwLbs: 425000, mzfwKg: 181437, maxFuelKg: 101456,
         dimensions: { wingspan: '60.12 m (197 ft)', length: '62.81 m (206 ft)', height: '17.02 m (55 ft)' },
@@ -1563,20 +1559,9 @@
         ifTip: 'The 787-9 wing flexes dramatically in flight. Maintain Vref + 5 kts on final and hold nose attitude briefly after touchdown.'
       },
       {
-        id: 'a333',
-        name: 'Airbus A330-300',
-        manufacturer: 'Airbus',
-        icao: 'A333',
-        wikiQuery: 'Airbus A330-300 Cathay Lufthansa Delta',
-        photos: ['', '', '', ''],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× Rolls-Royce Trent 772B / CF6-80E1',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 30.0 },
-        liveries: [
-          { airline: 'CATHAY PACIFIC', reg: 'B-HLU', fuselage: '#f8fafc', belly: '#065f46', tailBg: '#065f46', tailAccent: '#34d399', titleColor: '#065f46', nacelle: '#065f46', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
-          { airline: 'LUFTHANSA', reg: 'D-AIKA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#1e1b4b', skyBot: '#b45309', photoUrl: '' }
-        ],
+        id: 'a333', name: 'Airbus A330-300', manufacturer: 'Airbus', icao: 'A333', wikiQuery: 'Airbus A330-300 Cathay Lufthansa Delta',
+        photos: ['', '', '', ''], category: 'Widebody', wake: 'HEAVY (H)', engines: '2× Rolls-Royce Trent 772B / CF6-80E1',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 6350, cruiseMach: 'M 0.82', cruiseKts: 470, vmoMmo: '330 kts / M 0.86', ceilingFt: '41,450 ft', pax: 300,
         mtowKg: 242000, mtowLbs: 533519, mlwKg: 187000, mlwLbs: 412264, mzfwKg: 175000, maxFuelKg: 111270,
         dimensions: { wingspan: '60.30 m (197 ft)', length: '63.66 m (208 ft)', height: '16.79 m (55 ft)' },
@@ -1592,20 +1577,9 @@
         ifTip: 'High-capacity regional and transatlantic widebody with smooth Airbus FBW handling and characteristic tilted main bogies.'
       },
       {
-        id: 'a332',
-        name: 'Airbus A330-200',
-        manufacturer: 'Airbus',
-        icao: 'A332',
-        wikiQuery: 'Airbus A330-200 Air France Qantas KLM',
-        photos: ['', '', '', ''],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× Rolls-Royce Trent 772B / PW4170',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 30.0 },
-        liveries: [
-          { airline: 'AIR FRANCE', reg: 'F-GZCA', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#f8fafc', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
-          { airline: 'QANTAS', reg: 'VH-EBA', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#ffffff', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#1e1b4b', skyBot: '#b45309', photoUrl: '' }
-        ],
+        id: 'a332', name: 'Airbus A330-200', manufacturer: 'Airbus', icao: 'A332', wikiQuery: 'Airbus A330-200 Air France Qantas KLM',
+        photos: ['', '', '', ''], category: 'Widebody', wake: 'HEAVY (H)', engines: '2× Rolls-Royce Trent 772B / PW4170',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 7250, cruiseMach: 'M 0.82', cruiseKts: 470, vmoMmo: '330 kts / M 0.86', ceilingFt: '41,450 ft', pax: 246,
         mtowKg: 242000, mtowLbs: 533519, mlwKg: 182000, mlwLbs: 401241, mzfwKg: 170000, maxFuelKg: 111270,
         dimensions: { wingspan: '60.30 m (197 ft)', length: '58.82 m (193 ft)', height: '17.39 m (57 ft)' },
@@ -1621,25 +1595,15 @@
         ifTip: 'Shorter fuselage with a taller vertical stabilizer gives the A330-200 extra range and crisp directional stability.'
       },
       {
-        id: 'b788',
-        name: 'Boeing 787-8 Dreamliner',
-        manufacturer: 'Boeing',
-        icao: 'B788',
-        wikiQuery: 'Boeing 787-8 Air India ANA Qatar',
+        id: 'b788', name: 'Boeing 787-8 Dreamliner', manufacturer: 'Boeing', icao: 'B788', wikiQuery: 'Boeing 787-8 Air India ANA Qatar',
         photos: [
           'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBSXQpzrM23et17OR6zm_2EgsnwN-p5-bsGzFSzct-UXqe64OM_BqPhph7&s=10',
           'https://images.unsplash.com/photo-1733415998501-f54a9eb8433c?q=80&w=1332&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Air_India_Boeing_787-8_Dreamliner_%28VT-ANG%29_departs_London_Heathrow_Airport_2ndJuly2014_arp.jpg/1280px-Air_India_Boeing_787-8_Dreamliner_%28VT-ANG%29_departs_London_Heathrow_Airport_2ndJuly2014_arp.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail',
           'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ1wnlmfltebG0r-_NJVrP0BNM9bEcWFKoGaPd5hdWZRVOiTKJolrZPm4k&s=10'
         ],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× GEnx-1B70 / Trent 1000',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 32.2 },
-        liveries: [
-          { airline: 'AIR INDIA', reg: 'VT-AND', fuselage: '#f8fafc', belly: '#e2e8f0', tailBg: '#dc2626', tailAccent: '#f59e0b', titleColor: '#dc2626', nacelle: '#dc2626', skyTop: '#0c274d', skyBot: '#2563eb', photoUrl: '' },
-          { airline: 'ANA', reg: 'JA801A', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1e3a8a', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#1e1b4b', skyBot: '#c2410c', photoUrl: '' }
-        ],
+        category: 'Widebody', wake: 'HEAVY (H)', engines: '2× GEnx-1B70 / Trent 1000',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 7305, cruiseMach: 'M 0.85', cruiseKts: 488, vmoMmo: '360 kts / M 0.90', ceilingFt: '43,100 ft', pax: 248,
         mtowKg: 227930, mtowLbs: 502500, mlwKg: 172365, mlwLbs: 380000, mzfwKg: 161025, maxFuelKg: 101456,
         dimensions: { wingspan: '60.12 m (197 ft)', length: '56.72 m (186 ft)', height: '16.92 m (55 ft)' },
@@ -1656,20 +1620,9 @@
         ifTip: 'Original Dreamliner variant operated heavily by Air India, ANA, and JAL—great short-field widebody performance.'
       },
       {
-        id: 'b763',
-        name: 'Boeing 767-300ER',
-        manufacturer: 'Boeing',
-        icao: 'B763',
-        wikiQuery: 'Boeing 767-300ER airline',
-        photos: ['', '', '', ''],
-        category: 'Widebody',
-        wake: 'HEAVY (H)',
-        engines: '2× PW4060 / CF6-80C2',
-        airframe: { body: 'widebody', engines: 2, tail: 'standard', sweep: 31.5 },
-        liveries: [
-          { airline: 'DELTA', reg: 'N1602', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
-          { airline: 'UNITED', reg: 'N641UA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'b763', name: 'Boeing 767-300ER', manufacturer: 'Boeing', icao: 'B763', wikiQuery: 'Boeing 767-300ER airline',
+        photos: ['', '', '', ''], category: 'Widebody', wake: 'HEAVY (H)', engines: '2× PW4060 / CF6-80C2',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 5980, cruiseMach: 'M 0.80', cruiseKts: 459, vmoMmo: '360 kts / M 0.86', ceilingFt: '43,100 ft', pax: 269,
         mtowKg: 186880, mtowLbs: 412000, mlwKg: 145150, mlwLbs: 320000, mzfwKg: 133810, maxFuelKg: 73635,
         dimensions: { wingspan: '47.57 m (156 ft)', length: '54.94 m (180 ft)', height: '15.85 m (52 ft)' },
@@ -1686,20 +1639,9 @@
         ifTip: 'Great for mid-sized transatlantic or busy event airports where bigger widebodies struggle for gate space.'
       },
       {
-        id: 'b752',
-        name: 'Boeing 757-200',
-        manufacturer: 'Boeing',
-        icao: 'B752',
-        wikiQuery: 'Boeing 757-200 airline',
-        photos: ['', '', '', ''],
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× Rolls-Royce RB211-535E4',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'ICELANDAIR', reg: 'TF-FIU', fuselage: '#1e3a8a', belly: '#f8fafc', tailBg: '#1e3a8a', tailAccent: '#f59e0b', titleColor: '#ffffff', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
-          { airline: 'DELTA', reg: 'N6716C', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#1e1b4b', skyBot: '#7c2d12', photoUrl: '' }
-        ],
+        id: 'b752', name: 'Boeing 757-200', manufacturer: 'Boeing', icao: 'B752', wikiQuery: 'Boeing 757-200 airline',
+        photos: ['', '', '', ''], category: 'Narrowbody', wake: 'MEDIUM (M)', engines: '2× Rolls-Royce RB211-535E4',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 3915, cruiseMach: 'M 0.80', cruiseKts: 460, vmoMmo: '350 kts / M 0.86', ceilingFt: '42,000 ft', pax: 200,
         mtowKg: 115660, mtowLbs: 255000, mlwKg: 95250, mlwLbs: 210000, mzfwKg: 84370, maxFuelKg: 34250,
         dimensions: { wingspan: '38.05 m (124 ft)', length: '47.32 m (155 ft)', height: '13.56 m (44 ft)' },
@@ -1716,25 +1658,15 @@
         ifTip: 'Known as the "Flying Pencil" with rocket-like climb performance—ideal for high-altitude or short runways like Toncontín (MHTG).'
       },
       {
-        id: 'a21n',
-        name: 'Airbus A321neo',
-        manufacturer: 'Airbus',
-        icao: 'A21N',
-        wikiQuery: 'Airbus A321neo airline',
+        id: 'a21n', name: 'Airbus A321neo', manufacturer: 'Airbus', icao: 'A21N', wikiQuery: 'Airbus A321neo airline',
         photos: [
           'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRpZGeHAPctVXr5TMicj1PnQEl4qj8pUdbBZC9J26GdS5WusHgHt51JF9m1&s=10',
           'https://upload.wikimedia.org/wikipedia/commons/e/e9/HA-LVA%40PEK_%2820200403093313%29.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
           'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSg6j8y0PRARUpvMZ6mHpt92lxF1kimSEae103GXOt6_DKhb26nGvPHwH8&s=10',
           'https://www.aircraft.airbus.com/sites/default/files/styles/w780h520/public/2024-07/product_a321lr_in_flight.jpg?itok=DMKxp9Dk'
         ],
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× CFM LEAP-1A / PW1133G',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'WIZZ AIR', reg: 'HA-LVA', fuselage: '#f8fafc', belly: '#7e22ce', tailBg: '#db2777', tailAccent: '#7e22ce', titleColor: '#db2777', nacelle: '#db2777', skyTop: '#0c274d', skyBot: '#2563eb', photoUrl: '' },
-          { airline: 'LUFTHANSA', reg: 'D-AIEA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        category: 'Narrowbody', wake: 'MEDIUM (M)', engines: '2× CFM LEAP-1A / PW1133G',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 4000, cruiseMach: 'M 0.78', cruiseKts: 450, vmoMmo: '350 kts / M 0.82', ceilingFt: '39,800 ft', pax: 220,
         mtowKg: 97000, mtowLbs: 213848, mlwKg: 79200, mlwLbs: 174606, mzfwKg: 75600, maxFuelKg: 26300,
         dimensions: { wingspan: '35.80 m (117 ft)', length: '44.51 m (146 ft)', height: '11.76 m (38 ft)' },
@@ -1750,25 +1682,15 @@
         ifTip: 'Stretched fuselage means lower tail clearance than the A320. Rotate smoothly at 2.5°/sec and avoid exceeding 7.5° pitch on touchdown.'
       },
       {
-        id: 'b38m',
-        name: 'Boeing 737-8 MAX',
-        manufacturer: 'Boeing',
-        icao: 'B38M',
-        wikiQuery: 'Boeing 737 MAX 8 United Southwest flydubai',
+        id: 'b38m', name: 'Boeing 737-8 MAX', manufacturer: 'Boeing', icao: 'B38M', wikiQuery: 'Boeing 737 MAX 8 United Southwest flydubai',
         photos: [
           'https://airlinegeeks.com/wp-content/uploads/2018/02/MAL_ngf18-3154.jpg',
           'https://upload.wikimedia.org/wikipedia/commons/3/32/Alaska_737_Max_9.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original',
           'https://static0.simpleflyingimages.com/wordpress/wp-content/uploads/2024/07/sf_n8832h-jak-s-737-max-8-ride-at-sea-16x9_jak.jpg?w=1600&h=900&fit=crop',
           'https://pbs.twimg.com/media/FH_E0kBVgAItoLh?format=jpg&name=large'
         ],
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× CFM International LEAP-1B',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'UNITED', reg: 'N27251', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#1d4ed8', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1d4ed8', skyTop: '#0c274d', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'FLYDUBAI', reg: 'A6-MAX', fuselage: '#f8fafc', belly: '#0284c7', tailBg: '#0284c7', tailAccent: '#f97316', titleColor: '#0284c7', nacelle: '#0284c7', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        category: 'Narrowbody', wake: 'MEDIUM (M)', engines: '2× CFM International LEAP-1B',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 3550, cruiseMach: 'M 0.79', cruiseKts: 453, vmoMmo: '340 kts / M 0.82', ceilingFt: '41,000 ft', pax: 178,
         mtowKg: 82191, mtowLbs: 181200, mlwKg: 69309, mlwLbs: 152800, mzfwKg: 65952, maxFuelKg: 20730,
         dimensions: { wingspan: '35.92 m (117 ft)', length: '39.52 m (129 ft)', height: '12.30 m (40 ft)' },
@@ -1786,20 +1708,9 @@
         ifTip: 'Split-tip AT winglets and large LEAP-1B nacelles give 3,550 nm range—capable of transatlantic narrowbody crossings.'
       },
       {
-        id: 'b738',
-        name: 'Boeing 737-800',
-        manufacturer: 'Boeing',
-        icao: 'B738',
-        wikiQuery: 'Boeing 737-800 airline landing',
-        photos: ['', '', '', ''],
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× CFM56-7B26',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'RYANAIR', reg: 'EI-EBL', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#facc15', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'AMERICAN', reg: 'N908NN', fuselage: '#cbd5e1', belly: '#94a3b8', tailBg: '#1d4ed8', tailAccent: '#dc2626', titleColor: '#0f172a', nacelle: '#cbd5e1', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'b738', name: 'Boeing 737-800', manufacturer: 'Boeing', icao: 'B738', wikiQuery: 'Boeing 737-800 airline landing',
+        photos: ['', '', '', ''], category: 'Narrowbody', wake: 'MEDIUM (M)', engines: '2× CFM56-7B26',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 2935, cruiseMach: 'M 0.785', cruiseKts: 453, vmoMmo: '340 kts / M 0.82', ceilingFt: '41,000 ft', pax: 189,
         mtowKg: 79015, mtowLbs: 174200, mlwKg: 66360, mlwLbs: 146300, mzfwKg: 62730, maxFuelKg: 20894,
         dimensions: { wingspan: '35.79 m (117 ft)', length: '39.47 m (129 ft)', height: '12.55 m (41 ft)' },
@@ -1817,25 +1728,15 @@
         ifTip: 'The 737-800 is slippery on descent—use speedbrakes if high on profile, and fly approach at Vref + 5 kts with Flaps 30.'
       },
       {
-        id: 'a20n',
-        name: 'Airbus A320neo',
-        manufacturer: 'Airbus',
-        icao: 'A20N',
-        wikiQuery: 'Airbus A320neo IndiGo Lufthansa British Airways',
+        id: 'a20n', name: 'Airbus A320neo', manufacturer: 'Airbus', icao: 'A20N', wikiQuery: 'Airbus A320neo IndiGo Lufthansa British Airways',
         photos: [
           'https://etimg.etb2bimg.com/photo/125010255.cms?mod=96182',
           'https://www.flightradar24.com/blog/wp-content/uploads/2025/10/A320neo_F-WNEO-768x520.jpg',
           'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTu1Gl3skADBSScQ0XNMPOuMGr3lz404QCZHemSzr4_8K9Jq7gwgTzfgtg&s=10',
           'https://www.aerotime.aero/images/2025/06/Avianca-Airbus-A320neo-N902AV-e1760623412445.jpg'
         ],
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× CFM LEAP-1A26 / PW1127G',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'INDIGO', reg: 'VT-IJA', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'LUFTHANSA', reg: 'D-AINA', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#1e1b4b', skyBot: '#7c2d12', photoUrl: '' }
-        ],
+        category: 'Narrowbody', wake: 'MEDIUM (M)', engines: '2× CFM LEAP-1A26 / PW1127G',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 3400, cruiseMach: 'M 0.78', cruiseKts: 450, vmoMmo: '350 kts / M 0.82', ceilingFt: '39,800 ft', pax: 186,
         mtowKg: 79000, mtowLbs: 174165, mlwKg: 67400, mlwLbs: 148592, mzfwKg: 64300, maxFuelKg: 21000,
         dimensions: { wingspan: '35.80 m (117 ft)', length: '37.57 m (123 ft)', height: '11.76 m (38 ft)' },
@@ -1851,20 +1752,9 @@
         ifTip: 'Sharklet-equipped A320neo with high-bypass turbofans—climbs rapidly to FL370 even at high payload.'
       },
       {
-        id: 'a320',
-        name: 'Airbus A320-200',
-        manufacturer: 'Airbus',
-        icao: 'A320',
-        wikiQuery: 'Airbus A320-200 airline takeoff',
-        photos: ['', '', '', ''],
-        category: 'Narrowbody',
-        wake: 'MEDIUM (M)',
-        engines: '2× CFM56-5B4 / IAE V2527',
-        airframe: { body: 'narrowbody', engines: 2, tail: 'standard', sweep: 25.0 },
-        liveries: [
-          { airline: 'INDIGO', reg: 'VT-IVB', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'BRITISH AIRWAYS', reg: 'G-EUUU', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#1e1b4b', skyBot: '#7c2d12', photoUrl: '' }
-        ],
+        id: 'a320', name: 'Airbus A320-200', manufacturer: 'Airbus', icao: 'A320', wikiQuery: 'Airbus A320-200 airline takeoff',
+        photos: ['', '', '', ''], category: 'Narrowbody', wake: 'MEDIUM (M)', engines: '2× CFM56-5B4 / IAE V2527',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 3300, cruiseMach: 'M 0.78', cruiseKts: 447, vmoMmo: '350 kts / M 0.82', ceilingFt: '39,800 ft', pax: 180,
         mtowKg: 78000, mtowLbs: 171960, mlwKg: 66000, mlwLbs: 145505, mzfwKg: 62500, maxFuelKg: 19150,
         dimensions: { wingspan: '35.80 m (117 ft)', length: '37.57 m (123 ft)', height: '11.76 m (38 ft)' },
@@ -1880,20 +1770,9 @@
         ifTip: 'The ultimate short-to-medium haul workhorse in Infinite Flight. Super responsive roll rate and forgiving landing characteristics.'
       },
       {
-        id: 'e190',
-        name: 'Embraer E190',
-        manufacturer: 'Embraer',
-        icao: 'E190',
-        wikiQuery: 'Embraer E190 airline',
-        photos: ['', '', '', ''],
-        category: 'Regional',
-        wake: 'MEDIUM (M)',
-        engines: '2× GE CF34-10E',
-        airframe: { body: 'regional', engines: 2, tail: 'standard', sweep: 23.0 },
-        liveries: [
-          { airline: 'KLM CITYHOPPER', reg: 'PH-EZA', fuselage: '#0284c7', belly: '#f8fafc', tailBg: '#0369a1', tailAccent: '#ffffff', titleColor: '#ffffff', nacelle: '#f8fafc', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'JETBLUE', reg: 'N298JB', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#1e1b4b', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'e190', name: 'Embraer E190', manufacturer: 'Embraer', icao: 'E190', wikiQuery: 'Embraer E190 airline',
+        photos: ['', '', '', ''], category: 'Regional', wake: 'MEDIUM (M)', engines: '2× GE CF34-10E',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 2450, cruiseMach: 'M 0.78', cruiseKts: 447, vmoMmo: '320 kts / M 0.82', ceilingFt: '41,000 ft', pax: 114,
         mtowKg: 51800, mtowLbs: 114199, mlwKg: 44000, mlwLbs: 97003, mzfwKg: 40800, maxFuelKg: 12971,
         dimensions: { wingspan: '28.72 m (94 ft)', length: '36.24 m (118 ft)', height: '10.57 m (34 ft)' },
@@ -1910,20 +1789,9 @@
         ifTip: 'Certified for steep approaches like London City (EGLC). Use Flaps FULL and maintain steady 3.5°–5.5° glide path.'
       },
       {
-        id: 'crj9',
-        name: 'Bombardier CRJ-900',
-        manufacturer: 'Bombardier',
-        icao: 'CRJ9',
-        wikiQuery: 'Bombardier CRJ900 airline',
-        photos: ['', '', '', ''],
-        category: 'Regional',
-        wake: 'MEDIUM (M)',
-        engines: '2× GE CF34-8C5',
-        airframe: { body: 'regional', engines: 2, tail: 'ttail', sweep: 24.8 },
-        liveries: [
-          { airline: 'LUFTHANSA CITY', reg: 'D-ACNM', fuselage: '#f8fafc', belly: '#cbd5e1', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#0c274d', skyBot: '#1d4ed8', photoUrl: '' },
-          { airline: 'DELTA CONNECTION', reg: 'N324PQ', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#dc2626', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'crj9', name: 'Bombardier CRJ-900', manufacturer: 'Bombardier', icao: 'CRJ9', wikiQuery: 'Bombardier CRJ900 airline',
+        photos: ['', '', '', ''], category: 'Regional', wake: 'MEDIUM (M)', engines: '2× GE CF34-8C5',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 1553, cruiseMach: 'M 0.78', cruiseKts: 447, vmoMmo: '335 kts / M 0.85', ceilingFt: '41,000 ft', pax: 90,
         mtowKg: 38330, mtowLbs: 84500, mlwKg: 34065, mlwLbs: 75100, mzfwKg: 32092, maxFuelKg: 8888,
         dimensions: { wingspan: '24.85 m (81 ft)', length: '36.20 m (118 ft)', height: '7.51 m (24 ft)' },
@@ -1938,20 +1806,9 @@
         ifTip: 'Rear-mounted engines and T-tail create a pitch-down tendency when thrust is reduced—keep slight power in until just before touchdown.'
       },
       {
-        id: 'f22',
-        name: 'Lockheed Martin F-22 Raptor',
-        manufacturer: 'Lockheed Martin',
-        icao: 'F22',
-        wikiQuery: 'Lockheed Martin F-22 Raptor',
-        photos: ['', '', '', ''],
-        category: 'Military',
-        wake: 'MEDIUM (M)',
-        engines: '2× Pratt & Whitney F119-PW-100',
-        airframe: { body: 'fighter', engines: 2, tail: 'twin', sweep: 42.0 },
-        liveries: [
-          { airline: 'USAF RAPTOR', reg: '05-4095', fuselage: '#475569', belly: '#334155', tailBg: '#334155', tailAccent: '#38bdf8', titleColor: '#f8fafc', nacelle: '#334155', skyTop: '#0f172a', skyBot: '#1e3a8a', photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/F-22_Raptor_edit1_%28cropped%29.jpg/800px-F-22_Raptor_edit1_%28cropped%29.jpg' },
-          { airline: 'DEMO TEAM', reg: '09-4188', fuselage: '#334155', belly: '#1e293b', tailBg: '#1e293b', tailAccent: '#f59e0b', titleColor: '#f8fafc', nacelle: '#1e293b', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'f22', name: 'Lockheed Martin F-22 Raptor', manufacturer: 'Lockheed Martin', icao: 'F22', wikiQuery: 'Lockheed Martin F-22 Raptor',
+        photos: ['', '', '', ''], category: 'Military', wake: 'MEDIUM (M)', engines: '2× Pratt & Whitney F119-PW-100',
+        liveries: [{ photoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/F-22_Raptor_edit1_%28cropped%29.jpg/800px-F-22_Raptor_edit1_%28cropped%29.jpg' }, { photoUrl: '' }],
         rangeNm: 1600, cruiseMach: 'M 1.82', cruiseKts: 1300, vmoMmo: '800 kts / M 2.25', ceilingFt: '65,000 ft', pax: 1,
         mtowKg: 38000, mtowLbs: 83500, mlwKg: 27215, mlwLbs: 60000, mzfwKg: 21000, maxFuelKg: 8200,
         dimensions: { wingspan: '13.56 m (44 ft)', length: '18.92 m (62 ft)', height: '5.08 m (16 ft)' },
@@ -1965,20 +1822,9 @@
         ifTip: 'Capable of Mach 1.8+ supercruise without afterburners! Use thrust vectoring agility for canyon runs and airshow maneuvers.'
       },
       {
-        id: 'f18',
-        name: 'Boeing F/A-18E Super Hornet',
-        manufacturer: 'Boeing',
-        icao: 'F18',
-        wikiQuery: 'F/A-18E Super Hornet fighter jet',
-        photos: ['', '', '', ''],
-        category: 'Military',
-        wake: 'MEDIUM (M)',
-        engines: '2× General Electric F414-GE-400',
-        airframe: { body: 'fighter', engines: 2, tail: 'twin', sweep: 20.0 },
-        liveries: [
-          { airline: 'US NAVY VFA', reg: '166610', fuselage: '#64748b', belly: '#475569', tailBg: '#334155', tailAccent: '#f59e0b', titleColor: '#f8fafc', nacelle: '#475569', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'BLUE ANGELS', reg: 'ANGELS 1', fuselage: '#1e3a8a', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#facc15', titleColor: '#facc15', nacelle: '#1e3a8a', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'f18', name: 'Boeing F/A-18E Super Hornet', manufacturer: 'Boeing', icao: 'F18', wikiQuery: 'F/A-18E Super Hornet fighter jet',
+        photos: ['', '', '', ''], category: 'Military', wake: 'MEDIUM (M)', engines: '2× General Electric F414-GE-400',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 1275, cruiseMach: 'M 1.60', cruiseKts: 1030, vmoMmo: '750 kts / M 1.80', ceilingFt: '50,000 ft', pax: 1,
         mtowKg: 29937, mtowLbs: 66000, mlwKg: 19958, mlwLbs: 44000, mzfwKg: 15000, maxFuelKg: 6780,
         dimensions: { wingspan: '13.62 m (44 ft)', length: '18.31 m (60 ft)', height: '4.88 m (16 ft)' },
@@ -1992,20 +1838,9 @@
         ifTip: 'Built for aircraft carrier ops! Practice carrier landings on USS Nimitz or USS Gerald R. Ford in IF using AoA ~8.1° and Flaps FULL.'
       },
       {
-        id: 'dh8d',
-        name: 'Dash 8 Q400',
-        manufacturer: 'De Havilland',
-        icao: 'DH8D',
-        wikiQuery: 'Bombardier Dash 8 Q400 airline',
-        photos: ['', '', '', ''],
-        category: 'Turboprop & GA',
-        wake: 'MEDIUM (M)',
-        engines: '2× Pratt & Whitney PW150A',
-        airframe: { body: 'turboprop', engines: 2, tail: 'ttail', sweep: 4.0 },
-        liveries: [
-          { airline: 'FLYBE', reg: 'G-JECX', fuselage: '#4c1d95', belly: '#f8fafc', tailBg: '#4c1d95', tailAccent: '#38bdf8', titleColor: '#ffffff', nacelle: '#4c1d95', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'PORTER', reg: 'C-GLQD', fuselage: '#0f172a', belly: '#e2e8f0', tailBg: '#0f172a', tailAccent: '#38bdf8', titleColor: '#ffffff', nacelle: '#0f172a', skyTop: '#1e1b4b', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'dh8d', name: 'Dash 8 Q400', manufacturer: 'De Havilland', icao: 'DH8D', wikiQuery: 'Bombardier Dash 8 Q400 airline',
+        photos: ['', '', '', ''], category: 'Turboprop & GA', wake: 'MEDIUM (M)', engines: '2× Pratt & Whitney PW150A',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 1100, cruiseMach: 'M 0.56', cruiseKts: 360, vmoMmo: '285 kts / M 0.58', ceilingFt: '27,000 ft', pax: 78,
         mtowKg: 29574, mtowLbs: 65200, mlwKg: 28123, mlwLbs: 62000, mzfwKg: 26308, maxFuelKg: 5318,
         dimensions: { wingspan: '28.40 m (93 ft)', length: '32.81 m (107 ft)', height: '8.30 m (27 ft)' },
@@ -2020,20 +1855,9 @@
         ifTip: 'High-speed turboprop that cruises almost as fast as regional jets! Note: Q400 lands with a flatter attitude (around 2°–3° nose up) than jets.'
       },
       {
-        id: 'at76',
-        name: 'ATR 72-600',
-        manufacturer: 'ATR',
-        icao: 'AT76',
-        wikiQuery: 'ATR 72-600 airline',
-        photos: ['', '', '', ''],
-        category: 'Turboprop & GA',
-        wake: 'MEDIUM (M)',
-        engines: '2× Pratt & Whitney PW127M',
-        airframe: { body: 'turboprop', engines: 2, tail: 'ttail', sweep: 2.0 },
-        liveries: [
-          { airline: 'INDIGO ATR', reg: 'VT-IYA', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#1e3a8a', tailAccent: '#38bdf8', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#082f49', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'AIR NEW ZEALAND', reg: 'ZK-MVA', fuselage: '#0f172a', belly: '#f8fafc', tailBg: '#0f172a', tailAccent: '#e2e8f0', titleColor: '#ffffff', nacelle: '#0f172a', skyTop: '#1e1b4b', skyBot: '#7c2d12', photoUrl: '' }
-        ],
+        id: 'at76', name: 'ATR 72-600', manufacturer: 'ATR', icao: 'AT76', wikiQuery: 'ATR 72-600 airline',
+        photos: ['', '', '', ''], category: 'Turboprop & GA', wake: 'MEDIUM (M)', engines: '2× Pratt & Whitney PW127M',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 825, cruiseMach: 'M 0.44', cruiseKts: 275, vmoMmo: '250 kts', ceilingFt: '25,000 ft', pax: 72,
         mtowKg: 23000, mtowLbs: 50706, mlwKg: 22350, mlwLbs: 49273, mzfwKg: 21000, maxFuelKg: 5000,
         dimensions: { wingspan: '27.05 m (88 ft)', length: '27.17 m (89 ft)', height: '7.65 m (25 ft)' },
@@ -2046,20 +1870,9 @@
         ifTip: 'Ultra-efficient regional island hopper (St. Maarten, Lukla nearby strips, Indian regional routes). Approach at 110 kts with Flaps 30.'
       },
       {
-        id: 'tbm9',
-        name: 'Daher TBM 930',
-        manufacturer: 'Daher',
-        icao: 'TBM9',
-        wikiQuery: 'Daher TBM 930 aircraft',
-        photos: ['', '', '', ''],
-        category: 'Turboprop & GA',
-        wake: 'LIGHT (L)',
-        engines: '1× Pratt & Whitney PT6A-66D',
-        airframe: { body: 'prop', engines: 1, tail: 'standard', sweep: 2.0 },
-        liveries: [
-          { airline: 'TBM 930', reg: 'N930TB', fuselage: '#f8fafc', belly: '#0f172a', tailBg: '#dc2626', tailAccent: '#0f172a', titleColor: '#0f172a', nacelle: '#0f172a', skyTop: '#082f49', skyBot: '#0369a1', photoUrl: '' },
-          { airline: 'EXECUTIVE', reg: 'F-HMBT', fuselage: '#1e293b', belly: '#cbd5e1', tailBg: '#0284c7', tailAccent: '#f59e0b', titleColor: '#ffffff', nacelle: '#0284c7', skyTop: '#172554', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'tbm9', name: 'Daher TBM 930', manufacturer: 'Daher', icao: 'TBM9', wikiQuery: 'Daher TBM 930 aircraft',
+        photos: ['', '', '', ''], category: 'Turboprop & GA', wake: 'LIGHT (L)', engines: '1× Pratt & Whitney PT6A-66D',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 1730, cruiseMach: 'M 0.52', cruiseKts: 330, vmoMmo: '266 kts', ceilingFt: '31,000 ft', pax: 6,
         mtowKg: 3354, mtowLbs: 7394, mlwKg: 3186, mlwLbs: 7024, mzfwKg: 2736, maxFuelKg: 866,
         dimensions: { wingspan: '12.83 m (42 ft)', length: '10.74 m (35 ft)', height: '4.36 m (14 ft)' },
@@ -2072,20 +1885,9 @@
         ifTip: 'The Ferrari of single-engine turboprops—cruises at 330 kts at FL310 yet lands on short 2,500 ft alpine strips like Courchevel or St. Barts!'
       },
       {
-        id: 'c172',
-        name: 'Cessna 172 Skyhawk',
-        manufacturer: 'Cessna',
-        icao: 'C172',
-        wikiQuery: 'Cessna 172 Skyhawk aircraft',
-        photos: ['', '', '', ''],
-        category: 'Turboprop & GA',
-        wake: 'LIGHT (L)',
-        engines: '1× Lycoming IO-360-L2A (180 hp)',
-        airframe: { body: 'prop', engines: 1, tail: 'standard', sweep: 0 },
-        liveries: [
-          { airline: 'SKYHAWK SP', reg: 'N172SP', fuselage: '#f8fafc', belly: '#1e3a8a', tailBg: '#dc2626', tailAccent: '#1e3a8a', titleColor: '#1e3a8a', nacelle: '#1e3a8a', skyTop: '#0c274d', skyBot: '#0284c7', photoUrl: '' },
-          { airline: 'FLIGHT SCHOOL', reg: 'G-BHFI', fuselage: '#f8fafc', belly: '#047857', tailBg: '#047857', tailAccent: '#f59e0b', titleColor: '#047857', nacelle: '#047857', skyTop: '#1e1b4b', skyBot: '#9a3412', photoUrl: '' }
-        ],
+        id: 'c172', name: 'Cessna 172 Skyhawk', manufacturer: 'Cessna', icao: 'C172', wikiQuery: 'Cessna 172 Skyhawk aircraft',
+        photos: ['', '', '', ''], category: 'Turboprop & GA', wake: 'LIGHT (L)', engines: '1× Lycoming IO-360-L2A (180 hp)',
+        liveries: [{ photoUrl: '' }, { photoUrl: '' }],
         rangeNm: 640, cruiseMach: '124 kts', cruiseKts: 124, vmoMmo: '163 kts (VNE)', ceilingFt: '14,000 ft', pax: 4,
         mtowKg: 1157, mtowLbs: 2550, mlwKg: 1157, mlwLbs: 2550, mzfwKg: 1050, maxFuelKg: 152,
         dimensions: { wingspan: '11.00 m (36 ft)', length: '8.28 m (27 ft)', height: '2.72 m (8 ft)' },
@@ -2102,6 +1904,109 @@
 
     /**
      * =========================================================================
+     * IN-APP CUSTOM PHOTO STORAGE (USER-ADDED URLS FOR ROUTES & AIRCRAFT)
+     * =========================================================================
+     */
+    const USER_SAVED_ROUTE_PHOTOS_KEY = 'if_user_route_photos_v1';
+    const USER_SAVED_AC_PHOTOS_KEY = 'if_user_ac_photos_v1';
+    let userSavedRoutePhotos = JSON.parse(localStorage.getItem(USER_SAVED_ROUTE_PHOTOS_KEY) || '{}');
+    let userSavedAcPhotos = JSON.parse(localStorage.getItem(USER_SAVED_AC_PHOTOS_KEY) || '{}');
+    let photoManagerContext = { type: 'route', targetId: '' };
+
+    function openCustomPhotoManagerModal(type) {
+      photoManagerContext.type = type;
+      if (type === 'route' && currentRouteModalObj) {
+        photoManagerContext.targetId = currentRouteModalObj.id;
+        document.getElementById('pm-modal-title').textContent = `${currentRouteModalObj.flightNo} (${currentRouteModalObj.airline})`;
+        document.getElementById('pm-modal-sub').textContent = 'Is route ke top photo gallery mein direct image URL add karein';
+      } else if (type === 'aircraft' && currentModalAircraftId) {
+        const ac = AIRCRAFT_FLEET.find(a => a.id === currentModalAircraftId);
+        photoManagerContext.targetId = currentModalAircraftId;
+        document.getElementById('pm-modal-title').textContent = `${ac ? ac.name : 'Aircraft'} Gallery`;
+        document.getElementById('pm-modal-sub').textContent = 'Is aircraft ke 4-photo gallery mein direct image URL add karein';
+      } else {
+        return;
+      }
+      document.getElementById('pm-url-input').value = '';
+      renderPhotoManagerList();
+      document.getElementById('photo-manager-modal').classList.remove('hidden');
+    }
+
+    function closeCustomPhotoManagerModal() {
+      document.getElementById('photo-manager-modal').classList.add('hidden');
+    }
+
+    function renderPhotoManagerList() {
+      const listEl = document.getElementById('pm-saved-list');
+      const { type, targetId } = photoManagerContext;
+      const savedArr = type === 'route'
+        ? (userSavedRoutePhotos[targetId] || [])
+        : (userSavedAcPhotos[targetId] || []);
+
+      if (savedArr.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Abhi koi custom photo URL add nahi kiya gaya hai. Upar link paste karke Add URL dabayein.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = savedArr.map((url, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-[#070d19] p-2 rounded-xl border border-[#1e2d42]">
+          <img src="${url}" referrerpolicy="no-referrer" class="w-12 h-9 rounded-lg object-cover bg-slate-900 shrink-0" />
+          <span class="font-mono text-[10px] text-sky-300 truncate flex-1">${url}</span>
+          <button type="button" onclick="removeCustomPhotoUrl(${idx})" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-400/35 text-[10px] font-bold shrink-0">
+            Delete
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function addCustomPhotoUrlSubmit(event) {
+      event.preventDefault();
+      const input = document.getElementById('pm-url-input');
+      const cleanUrl = (input.value || '').trim();
+      if (!cleanUrl.startsWith('http')) return;
+
+      const { type, targetId } = photoManagerContext;
+      if (type === 'route') {
+        if (!Array.isArray(userSavedRoutePhotos[targetId])) userSavedRoutePhotos[targetId] = [];
+        userSavedRoutePhotos[targetId].unshift(cleanUrl);
+        userSavedRoutePhotos[targetId] = userSavedRoutePhotos[targetId].slice(0, 10);
+        localStorage.setItem(USER_SAVED_ROUTE_PHOTOS_KEY, JSON.stringify(userSavedRoutePhotos));
+        currentRoutePhotoIdx = 0;
+        renderRouteModalPhotoCard();
+      } else {
+        if (!Array.isArray(userSavedAcPhotos[targetId])) userSavedAcPhotos[targetId] = [];
+        userSavedAcPhotos[targetId].unshift(cleanUrl);
+        userSavedAcPhotos[targetId] = userSavedAcPhotos[targetId].slice(0, 4);
+        localStorage.setItem(USER_SAVED_AC_PHOTOS_KEY, JSON.stringify(userSavedAcPhotos));
+        selectModalView(0);
+        renderAircraftList();
+      }
+
+      input.value = '';
+      playCockpitSfx('chime');
+      renderPhotoManagerList();
+      showComingSoon('Photo Added!', 'Custom image gallery mein save ho gayi hai.');
+    }
+
+    function removeCustomPhotoUrl(idx) {
+      const { type, targetId } = photoManagerContext;
+      if (type === 'route' && Array.isArray(userSavedRoutePhotos[targetId])) {
+        userSavedRoutePhotos[targetId].splice(idx, 1);
+        localStorage.setItem(USER_SAVED_ROUTE_PHOTOS_KEY, JSON.stringify(userSavedRoutePhotos));
+        currentRoutePhotoIdx = 0;
+        renderRouteModalPhotoCard();
+      } else if (type === 'aircraft' && Array.isArray(userSavedAcPhotos[targetId])) {
+        userSavedAcPhotos[targetId].splice(idx, 1);
+        localStorage.setItem(USER_SAVED_AC_PHOTOS_KEY, JSON.stringify(userSavedAcPhotos));
+        selectModalView(0);
+        renderAircraftList();
+      }
+      playCockpitSfx('switch_off');
+      renderPhotoManagerList();
+    }
+
+    /**
+     * =========================================================================
      * LIVE WIKIMEDIA COMMONS REAL AVIATION PHOTOGRAPHY ENGINE (4 PHOTOS/AIRCRAFT)
      * =========================================================================
      */
@@ -2110,14 +2015,18 @@
     const inFlightPhotoFetch = new Set();
 
     function getCustomUserPhotos(ac) {
-      if (!ac || !Array.isArray(ac.photos)) return [];
-      return ac.photos.map(u => (typeof u === 'string' && u.trim().startsWith('http') ? u.trim() : ''));
+      if (!ac) return [];
+      const inApp = Array.isArray(userSavedAcPhotos[ac.id]) ? userSavedAcPhotos[ac.id] : [];
+      const hardcoded = Array.isArray(ac.photos)
+        ? ac.photos.map(u => (typeof u === 'string' && u.trim().startsWith('http') ? u.trim() : '')).filter(Boolean)
+        : [];
+      return [...inApp, ...hardcoded];
     }
 
     async function fetchRealPhotosForAircraft(ac) {
       if (!ac || inFlightPhotoFetch.has(ac.id)) return;
       const custom = getCustomUserPhotos(ac);
-      if (custom.filter(Boolean).length >= 4) return;
+      if (custom.length >= 4) return;
       if (Array.isArray(realPhotoCache[ac.id]) && realPhotoCache[ac.id].length >= 4) return;
 
       inFlightPhotoFetch.add(ac.id);
@@ -2155,9 +2064,6 @@
           realPhotoCache[ac.id] = validUrls.slice(0, 4);
           localStorage.setItem(REAL_PHOTO_CACHE_KEY, JSON.stringify(realPhotoCache));
 
-          const preload = new Image();
-          preload.src = getRealPhotoForSlot(ac, 0);
-
           const cardImg = document.getElementById(`card-real-img-${ac.id}`);
           if (cardImg && getRealPhotoForSlot(ac, 0)) {
             cardImg.src = getRealPhotoForSlot(ac, 0);
@@ -2191,35 +2097,229 @@
     const CATEGORIES = ['All', 'Favorites', 'Widebody', 'Narrowbody', 'Regional', 'Turboprop & GA', 'Military'];
     const VIEW_LABELS = ['Real Photo 1', 'Real Photo 2', 'Real Photo 3', 'Real Photo 4'];
 
-    // 25 Real-World Major Infinite Flight Airports & Runways Database
+    // 25 Real-World Major Infinite Flight Airports & Runways Database (With Full Jeppesen Chart Data)
     const AIRPORTS_DB = [
-      { icao: 'VABB', name: 'Mumbai Chhatrapati Shivaji', elevFt: 39, defaultWx: { wdir: 260, wspd: 14, oat: 30, qnh: 1011 }, runways: [{ id: '27', hdg: 272, lengthFt: 11302 }, { id: '09', hdg: 92, lengthFt: 11302 }, { id: '14', hdg: 141, lengthFt: 9420 }, { id: '32', hdg: 321, lengthFt: 9420 }] },
-      { icao: 'VIDP', name: 'Delhi Indira Gandhi Intl', elevFt: 777, defaultWx: { wdir: 290, wspd: 10, oat: 26, qnh: 1014 }, runways: [{ id: '28', hdg: 281, lengthFt: 12500 }, { id: '10', hdg: 101, lengthFt: 12500 }, { id: '29L', hdg: 292, lengthFt: 14534 }, { id: '11R', hdg: 112, lengthFt: 14534 }, { id: '29R', hdg: 292, lengthFt: 14534 }, { id: '11L', hdg: 112, lengthFt: 14534 }, { id: '27', hdg: 271, lengthFt: 9229 }, { id: '09', hdg: 91, lengthFt: 9229 }] },
-      { icao: 'VOBL', name: 'Bengaluru Kempegowda Intl', elevFt: 3000, defaultWx: { wdir: 90, wspd: 12, oat: 24, qnh: 1015 }, runways: [{ id: '09L', hdg: 91, lengthFt: 13123 }, { id: '27R', hdg: 271, lengthFt: 13123 }, { id: '09R', hdg: 91, lengthFt: 13123 }, { id: '27L', hdg: 271, lengthFt: 13123 }] },
-      { icao: 'OMDB', name: 'Dubai International', elevFt: 62, defaultWx: { wdir: 310, wspd: 15, oat: 36, qnh: 1008 }, runways: [{ id: '30R', hdg: 301, lengthFt: 13123 }, { id: '12L', hdg: 121, lengthFt: 13123 }, { id: '30L', hdg: 301, lengthFt: 14600 }, { id: '12R', hdg: 121, lengthFt: 14600 }] },
-      { icao: 'OTHH', name: 'Doha Hamad International', elevFt: 13, defaultWx: { wdir: 340, wspd: 14, oat: 34, qnh: 1009 }, runways: [{ id: '34R', hdg: 337, lengthFt: 15912 }, { id: '16L', hdg: 157, lengthFt: 15912 }, { id: '34L', hdg: 337, lengthFt: 13944 }, { id: '16R', hdg: 157, lengthFt: 13944 }] },
-      { icao: 'EGLL', name: 'London Heathrow', elevFt: 83, defaultWx: { wdir: 265, wspd: 16, oat: 14, qnh: 1016 }, runways: [{ id: '27R', hdg: 271, lengthFt: 12802 }, { id: '09L', hdg: 91, lengthFt: 12802 }, { id: '27L', hdg: 271, lengthFt: 12008 }, { id: '09R', hdg: 91, lengthFt: 12008 }] },
-      { icao: 'LFPG', name: 'Paris Charles de Gaulle', elevFt: 392, defaultWx: { wdir: 250, wspd: 14, oat: 15, qnh: 1016 }, runways: [{ id: '26R', hdg: 266, lengthFt: 13829 }, { id: '08L', hdg: 86, lengthFt: 13829 }, { id: '27L', hdg: 266, lengthFt: 13780 }, { id: '09R', hdg: 86, lengthFt: 13780 }] },
-      { icao: 'EDDF', name: 'Frankfurt am Main', elevFt: 364, defaultWx: { wdir: 250, wspd: 14, oat: 15, qnh: 1017 }, runways: [{ id: '25C', hdg: 249, lengthFt: 13123 }, { id: '07C', hdg: 69, lengthFt: 13123 }, { id: '25L', hdg: 249, lengthFt: 13123 }, { id: '07R', hdg: 69, lengthFt: 13123 }, { id: '18', hdg: 180, lengthFt: 13123 }] },
-      { icao: 'KJFK', name: 'New York John F. Kennedy', elevFt: 13, defaultWx: { wdir: 310, wspd: 18, oat: 16, qnh: 1018 }, runways: [{ id: '31L', hdg: 314, lengthFt: 14511 }, { id: '13R', hdg: 134, lengthFt: 14511 }, { id: '31R', hdg: 314, lengthFt: 10000 }, { id: '13L', hdg: 134, lengthFt: 10000 }, { id: '22R', hdg: 224, lengthFt: 12079 }, { id: '04L', hdg: 44, lengthFt: 12079 }] },
-      { icao: 'KLAX', name: 'Los Angeles International', elevFt: 128, defaultWx: { wdir: 250, wspd: 12, oat: 22, qnh: 1015 }, runways: [{ id: '25R', hdg: 251, lengthFt: 12091 }, { id: '07L', hdg: 71, lengthFt: 12091 }, { id: '24L', hdg: 251, lengthFt: 10885 }, { id: '06R', hdg: 71, lengthFt: 10885 }] },
-      { icao: 'KSFO', name: 'San Francisco International', elevFt: 13, defaultWx: { wdir: 285, wspd: 16, oat: 17, qnh: 1016 }, runways: [{ id: '28R', hdg: 284, lengthFt: 11870 }, { id: '10L', hdg: 104, lengthFt: 11870 }, { id: '28L', hdg: 284, lengthFt: 11381 }, { id: '10R', hdg: 104, lengthFt: 11381 }, { id: '01R', hdg: 14, lengthFt: 8650 }] },
-      { icao: 'CYYZ', name: 'Toronto Pearson Intl', elevFt: 569, defaultWx: { wdir: 240, wspd: 15, oat: 12, qnh: 1017 }, runways: [{ id: '23', hdg: 237, lengthFt: 11120 }, { id: '05', hdg: 57, lengthFt: 11120 }, { id: '24R', hdg: 237, lengthFt: 11050 }, { id: '06L', hdg: 57, lengthFt: 11050 }] },
-      { icao: 'WSSS', name: 'Singapore Changi', elevFt: 22, defaultWx: { wdir: 40, wspd: 11, oat: 31, qnh: 1010 }, runways: [{ id: '02L', hdg: 23, lengthFt: 13123 }, { id: '20R', hdg: 203, lengthFt: 13123 }, { id: '02C', hdg: 23, lengthFt: 13123 }, { id: '20C', hdg: 203, lengthFt: 13123 }] },
-      { icao: 'VHHH', name: 'Hong Kong Chek Lap Kok', elevFt: 28, defaultWx: { wdir: 80, wspd: 14, oat: 27, qnh: 1013 }, runways: [{ id: '07R', hdg: 74, lengthFt: 12467 }, { id: '25L', hdg: 254, lengthFt: 12467 }, { id: '07L', hdg: 74, lengthFt: 12467 }, { id: '25R', hdg: 254, lengthFt: 12467 }] },
-      { icao: 'ZGGG', name: 'Guangzhou Baiyun Intl', elevFt: 50, defaultWx: { wdir: 20, wspd: 11, oat: 26, qnh: 1014 }, runways: [{ id: '02R', hdg: 18, lengthFt: 12467 }, { id: '20L', hdg: 198, lengthFt: 12467 }, { id: '01', hdg: 18, lengthFt: 11811 }, { id: '19', hdg: 198, lengthFt: 11811 }] },
-      { icao: 'ZGSZ', name: 'Shenzhen Baoan Intl', elevFt: 13, defaultWx: { wdir: 150, wspd: 10, oat: 27, qnh: 1013 }, runways: [{ id: '16', hdg: 155, lengthFt: 12467 }, { id: '34', hdg: 335, lengthFt: 12467 }] },
-      { icao: 'RCTP', name: 'Taipei Taoyuan Intl', elevFt: 106, defaultWx: { wdir: 50, wspd: 16, oat: 24, qnh: 1015 }, runways: [{ id: '05L', hdg: 52, lengthFt: 12008 }, { id: '23R', hdg: 232, lengthFt: 12008 }, { id: '05R', hdg: 52, lengthFt: 12467 }, { id: '23L', hdg: 232, lengthFt: 12467 }] },
-      { icao: 'RPLL', name: 'Manila Ninoy Aquino Intl', elevFt: 75, defaultWx: { wdir: 60, wspd: 12, oat: 31, qnh: 1011 }, runways: [{ id: '06', hdg: 61, lengthFt: 12260 }, { id: '24', hdg: 241, lengthFt: 12260 }] },
-      { icao: 'VTBS', name: 'Bangkok Suvarnabhumi', elevFt: 5, defaultWx: { wdir: 190, wspd: 11, oat: 32, qnh: 1010 }, runways: [{ id: '19L', hdg: 194, lengthFt: 13123 }, { id: '01R', hdg: 14, lengthFt: 13123 }, { id: '19R', hdg: 194, lengthFt: 12139 }, { id: '01L', hdg: 14, lengthFt: 12139 }] },
-      { icao: 'VTSP', name: 'Phuket International', elevFt: 82, defaultWx: { wdir: 270, wspd: 10, oat: 31, qnh: 1010 }, runways: [{ id: '27', hdg: 270, lengthFt: 9843 }, { id: '09', hdg: 90, lengthFt: 9843 }] },
-      { icao: 'RJTT', name: 'Tokyo Haneda', elevFt: 35, defaultWx: { wdir: 340, wspd: 15, oat: 18, qnh: 1015 }, runways: [{ id: '34R', hdg: 337, lengthFt: 11024 }, { id: '16L', hdg: 157, lengthFt: 11024 }, { id: '34L', hdg: 337, lengthFt: 9843 }, { id: '16R', hdg: 157, lengthFt: 9843 }, { id: '05', hdg: 51, lengthFt: 8202 }] },
-      { icao: 'RJAA', name: 'Tokyo Narita Intl', elevFt: 141, defaultWx: { wdir: 335, wspd: 14, oat: 17, qnh: 1015 }, runways: [{ id: '34L', hdg: 336, lengthFt: 13123 }, { id: '16R', hdg: 156, lengthFt: 13123 }, { id: '34R', hdg: 336, lengthFt: 8202 }] },
-      { icao: 'RKSI', name: 'Seoul Incheon Intl', elevFt: 23, defaultWx: { wdir: 330, wspd: 13, oat: 14, qnh: 1018 }, runways: [{ id: '33L', hdg: 333, lengthFt: 12303 }, { id: '15R', hdg: 153, lengthFt: 12303 }, { id: '34R', hdg: 333, lengthFt: 13123 }, { id: '16L', hdg: 153, lengthFt: 13123 }] },
-      { icao: 'YSSY', name: 'Sydney Kingsford Smith', elevFt: 21, defaultWx: { wdir: 170, wspd: 16, oat: 24, qnh: 1014 }, runways: [{ id: '16R', hdg: 168, lengthFt: 12999 }, { id: '34L', hdg: 348, lengthFt: 12999 }, { id: '16L', hdg: 168, lengthFt: 7999 }, { id: '34R', hdg: 348, lengthFt: 7999 }] },
-      { icao: 'NZAA', name: 'Auckland International', elevFt: 23, defaultWx: { wdir: 230, wspd: 15, oat: 19, qnh: 1015 }, runways: [{ id: '23L', hdg: 232, lengthFt: 11926 }, { id: '05R', hdg: 52, lengthFt: 11926 }] },
-      { icao: 'CUSTOM', name: 'Custom Airport / Strip', elevFt: 500, defaultWx: { wdir: 270, wspd: 10, oat: 20, qnh: 1013 }, runways: [{ id: 'CUSTOM', hdg: 270, lengthFt: 10500 }] }
+      { icao: 'VABB', name: 'Mumbai Chhatrapati Shivaji', coords: "19°05.3'N 072°52.1'E", magVar: '0°W', transAlt: '4,000 ft / FL150', elevFt: 39, atis: '126.40', ground: '121.90', tower: '118.10', approach: '127.90', defaultWx: { wdir: 260, wspd: 14, oat: 30, qnh: 1011 }, runways: [{ id: '27', hdg: 272, lengthFt: 11302, widthFt: 150, elev: 39, ils: '110.30 MHz', cat: 'CAT I', pcn: '85/F/B/W/T' }, { id: '09', hdg: 92, lengthFt: 11302, widthFt: 150, elev: 21, ils: '109.50 MHz', cat: 'CAT I', pcn: '85/F/B/W/T' }, { id: '14', hdg: 141, lengthFt: 9420, widthFt: 150, elev: 36, ils: '111.70 MHz', cat: 'CAT I', pcn: '78/F/B/W/T' }, { id: '32', hdg: 321, lengthFt: 9420, widthFt: 150, elev: 24, ils: '108.90 MHz', cat: 'LOC/DME', pcn: '78/F/B/W/T' }] },
+      { icao: 'VIDP', name: 'Delhi Indira Gandhi Intl', coords: "28°33.4'N 077°06.2'E", magVar: '1°E', transAlt: '7,000 ft / FL150', elevFt: 777, atis: '126.80', ground: '121.75', tower: '118.10', approach: '124.20', defaultWx: { wdir: 290, wspd: 10, oat: 26, qnh: 1014 }, runways: [{ id: '28', hdg: 281, lengthFt: 12500, widthFt: 150, elev: 777, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '90/R/B/W/T' }, { id: '10', hdg: 101, lengthFt: 12500, widthFt: 150, elev: 745, ils: '109.50 MHz', cat: 'CAT I', pcn: '90/R/B/W/T' }, { id: '29L', hdg: 292, lengthFt: 14534, widthFt: 197, elev: 765, ils: '110.90 MHz', cat: 'CAT IIIB', pcn: '95/R/B/W/T' }, { id: '11R', hdg: 112, lengthFt: 14534, widthFt: 197, elev: 732, ils: '111.90 MHz', cat: 'CAT IIIB', pcn: '95/R/B/W/T' }, { id: '29R', hdg: 292, lengthFt: 14534, widthFt: 150, elev: 762, ils: '108.70 MHz', cat: 'CAT IIIB', pcn: '95/R/B/W/T' }, { id: '11L', hdg: 112, lengthFt: 14534, widthFt: 150, elev: 730, ils: '109.90 MHz', cat: 'CAT I', pcn: '95/R/B/W/T' }, { id: '27', hdg: 271, lengthFt: 9229, widthFt: 150, elev: 770, ils: '109.10 MHz', cat: 'CAT I', pcn: '72/F/B/W/T' }, { id: '09', hdg: 91, lengthFt: 9229, widthFt: 150, elev: 752, ils: 'VOR/DME', cat: 'NPA', pcn: '72/F/B/W/T' }] },
+      { icao: 'VOBL', name: 'Bengaluru Kempegowda Intl', coords: "13°11.9'N 077°42.3'E", magVar: '1°W', transAlt: '6,000 ft / FL150', elevFt: 3000, atis: '128.25', ground: '121.65', tower: '124.35', approach: '127.75', defaultWx: { wdir: 90, wspd: 12, oat: 24, qnh: 1015 }, runways: [{ id: '09L', hdg: 91, lengthFt: 13123, widthFt: 150, elev: 2970, ils: '110.50 MHz', cat: 'CAT I', pcn: '88/F/B/W/T' }, { id: '27R', hdg: 271, lengthFt: 13123, widthFt: 150, elev: 3000, ils: '109.70 MHz', cat: 'CAT I', pcn: '88/F/B/W/T' }, { id: '09R', hdg: 91, lengthFt: 13123, widthFt: 150, elev: 2965, ils: '111.30 MHz', cat: 'CAT IIIB', pcn: '92/F/B/W/T' }, { id: '27L', hdg: 271, lengthFt: 13123, widthFt: 150, elev: 2995, ils: '108.50 MHz', cat: 'CAT IIIB', pcn: '92/F/B/W/T' }] },
+      { icao: 'OMDB', name: 'Dubai International', coords: "25°15.2'N 055°21.9'E", magVar: '2°E', transAlt: '13,000 ft / FL150', elevFt: 62, atis: '131.70', ground: '118.35', tower: '118.75', approach: '124.90', defaultWx: { wdir: 310, wspd: 15, oat: 36, qnh: 1008 }, runways: [{ id: '30R', hdg: 301, lengthFt: 13123, widthFt: 197, elev: 62, ils: '111.30 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '12L', hdg: 121, lengthFt: 13123, widthFt: 197, elev: 19, ils: '110.10 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '30L', hdg: 301, lengthFt: 14600, widthFt: 197, elev: 58, ils: '109.50 MHz', cat: 'CAT IIIB', pcn: '105/F/B/W/T' }, { id: '12R', hdg: 121, lengthFt: 14600, widthFt: 197, elev: 22, ils: '110.90 MHz', cat: 'CAT IIIB', pcn: '105/F/B/W/T' }] },
+      { icao: 'OTHH', name: 'Doha Hamad International', coords: "25°16.4'N 051°36.5'E", magVar: '2°E', transAlt: '13,000 ft / FL150', elevFt: 13, atis: '126.45', ground: '121.70', tower: '118.50', approach: '121.10', defaultWx: { wdir: 340, wspd: 14, oat: 34, qnh: 1009 }, runways: [{ id: '34R', hdg: 337, lengthFt: 15912, widthFt: 197, elev: 13, ils: '109.75 MHz', cat: 'CAT IIIB', pcn: '110/F/B/W/T' }, { id: '16L', hdg: 157, lengthFt: 15912, widthFt: 197, elev: 11, ils: '111.55 MHz', cat: 'CAT IIIB', pcn: '110/F/B/W/T' }, { id: '34L', hdg: 337, lengthFt: 13944, widthFt: 197, elev: 12, ils: '110.55 MHz', cat: 'CAT IIIB', pcn: '105/F/B/W/T' }, { id: '16R', hdg: 157, lengthFt: 13944, widthFt: 197, elev: 10, ils: '108.35 MHz', cat: 'CAT IIIB', pcn: '105/F/B/W/T' }] },
+      { icao: 'EGLL', name: 'London Heathrow', coords: "51°28.6'N 000°27.7'W", magVar: '0°W', transAlt: '6,000 ft / FL070', elevFt: 83, atis: '128.07', ground: '121.90', tower: '118.50', approach: '119.72', defaultWx: { wdir: 265, wspd: 16, oat: 14, qnh: 1016 }, runways: [{ id: '27R', hdg: 271, lengthFt: 12802, widthFt: 164, elev: 78, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '86/R/B/W/T' }, { id: '09L', hdg: 91, lengthFt: 12802, widthFt: 164, elev: 79, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '86/R/B/W/T' }, { id: '27L', hdg: 271, lengthFt: 12008, widthFt: 164, elev: 77, ils: '109.50 MHz', cat: 'CAT IIIB', pcn: '86/R/B/W/T' }, { id: '09R', hdg: 91, lengthFt: 12008, widthFt: 164, elev: 75, ils: '109.50 MHz', cat: 'CAT IIIB', pcn: '86/R/B/W/T' }] },
+      { icao: 'LFPG', name: 'Paris Charles de Gaulle', coords: "49°00.6'N 002°32.9'E", magVar: '1°E', transAlt: '5,000 ft / FL060', elevFt: 392, atis: '127.12', ground: '121.60', tower: '120.90', approach: '118.15', defaultWx: { wdir: 250, wspd: 14, oat: 15, qnh: 1016 }, runways: [{ id: '26R', hdg: 266, lengthFt: 13829, widthFt: 148, elev: 387, ils: '109.15 MHz', cat: 'CAT IIIB', pcn: '90/F/B/W/T' }, { id: '08L', hdg: 86, lengthFt: 13829, widthFt: 148, elev: 335, ils: '110.35 MHz', cat: 'CAT IIIB', pcn: '90/F/B/W/T' }, { id: '27L', hdg: 266, lengthFt: 13780, widthFt: 148, elev: 392, ils: '111.15 MHz', cat: 'CAT IIIB', pcn: '90/F/B/W/T' }, { id: '09R', hdg: 86, lengthFt: 13780, widthFt: 148, elev: 356, ils: '108.55 MHz', cat: 'CAT IIIB', pcn: '90/F/B/W/T' }] },
+      { icao: 'EDDF', name: 'Frankfurt am Main', coords: "50°02.0'N 008°34.2'E", magVar: '2°E', transAlt: '5,000 ft / FL060', elevFt: 364, atis: '118.02', ground: '121.80', tower: '119.90', approach: '120.80', defaultWx: { wdir: 250, wspd: 14, oat: 15, qnh: 1017 }, runways: [{ id: '25C', hdg: 249, lengthFt: 13123, widthFt: 197, elev: 364, ils: '111.55 MHz', cat: 'CAT IIIB', pcn: '92/R/B/W/T' }, { id: '07C', hdg: 69, lengthFt: 13123, widthFt: 197, elev: 329, ils: '110.55 MHz', cat: 'CAT IIIB', pcn: '92/R/B/W/T' }, { id: '25L', hdg: 249, lengthFt: 13123, widthFt: 148, elev: 361, ils: '111.15 MHz', cat: 'CAT IIIB', pcn: '92/R/B/W/T' }, { id: '07R', hdg: 69, lengthFt: 13123, widthFt: 148, elev: 328, ils: '110.95 MHz', cat: 'CAT IIIB', pcn: '92/R/B/W/T' }, { id: '18', hdg: 180, lengthFt: 13123, widthFt: 148, elev: 326, ils: 'NO ILS (TO)', cat: 'DEP ONLY', pcn: '88/R/B/W/T' }] },
+      { icao: 'KJFK', name: 'New York John F. Kennedy', coords: "40°38.4'N 073°46.7'W", magVar: '13°W', transAlt: '18,000 ft / FL180', elevFt: 13, atis: '128.72', ground: '121.90', tower: '119.10', approach: '125.70', defaultWx: { wdir: 310, wspd: 18, oat: 16, qnh: 1018 }, runways: [{ id: '31L', hdg: 314, lengthFt: 14511, widthFt: 200, elev: 12, ils: '111.35 MHz', cat: 'CAT I', pcn: '95/R/B/W/T' }, { id: '13R', hdg: 134, lengthFt: 14511, widthFt: 200, elev: 12, ils: '111.50 MHz', cat: 'CAT I', pcn: '95/R/B/W/T' }, { id: '31R', hdg: 314, lengthFt: 10000, widthFt: 150, elev: 13, ils: '111.50 MHz', cat: 'CAT I', pcn: '85/R/B/W/T' }, { id: '13L', hdg: 134, lengthFt: 10000, widthFt: 150, elev: 12, ils: '111.50 MHz', cat: 'CAT I', pcn: '85/R/B/W/T' }, { id: '22R', hdg: 224, lengthFt: 12079, widthFt: 200, elev: 12, ils: '109.50 MHz', cat: 'CAT IIIB', pcn: '90/R/B/W/T' }, { id: '04L', hdg: 44, lengthFt: 12079, widthFt: 200, elev: 11, ils: '110.90 MHz', cat: 'CAT I', pcn: '90/R/B/W/T' }] },
+      { icao: 'KLAX', name: 'Los Angeles International', coords: "33°56.5'N 118°24.5'W", magVar: '12°E', transAlt: '18,000 ft / FL180', elevFt: 128, atis: '133.80', ground: '121.65', tower: '120.95', approach: '124.50', defaultWx: { wdir: 250, wspd: 12, oat: 22, qnh: 1015 }, runways: [{ id: '25R', hdg: 251, lengthFt: 12091, widthFt: 150, elev: 126, ils: '111.10 MHz', cat: 'CAT I', pcn: '90/R/B/W/T' }, { id: '07L', hdg: 71, lengthFt: 12091, widthFt: 150, elev: 95, ils: '111.10 MHz', cat: 'CAT I', pcn: '90/R/B/W/T' }, { id: '24L', hdg: 251, lengthFt: 10885, widthFt: 150, elev: 128, ils: '111.70 MHz', cat: 'CAT I', pcn: '90/R/B/W/T' }, { id: '06R', hdg: 71, lengthFt: 10885, widthFt: 150, elev: 105, ils: '111.70 MHz', cat: 'CAT I', pcn: '90/R/B/W/T' }] },
+      { icao: 'KSFO', name: 'San Francisco International', coords: "37°37.1'N 122°22.5'W", magVar: '13°E', transAlt: '18,000 ft / FL180', elevFt: 13, atis: '118.85', ground: '121.80', tower: '120.50', approach: '120.90', defaultWx: { wdir: 285, wspd: 16, oat: 17, qnh: 1016 }, runways: [{ id: '28R', hdg: 284, lengthFt: 11870, widthFt: 200, elev: 13, ils: '111.70 MHz', cat: 'CAT IIIB', pcn: '92/F/B/W/T' }, { id: '10L', hdg: 104, lengthFt: 11870, widthFt: 200, elev: 11, ils: 'RNAV/GPS', cat: 'NPA', pcn: '92/F/B/W/T' }, { id: '28L', hdg: 284, lengthFt: 11381, widthFt: 200, elev: 13, ils: '109.55 MHz', cat: 'CAT I', pcn: '92/F/B/W/T' }, { id: '10R', hdg: 104, lengthFt: 11381, widthFt: 200, elev: 11, ils: 'RNAV/GPS', cat: 'NPA', pcn: '92/F/B/W/T' }, { id: '01R', hdg: 14, lengthFt: 8650, widthFt: 200, elev: 12, ils: 'RNAV/GPS', cat: 'NPA', pcn: '85/F/B/W/T' }] },
+      { icao: 'CYYZ', name: 'Toronto Pearson Intl', coords: "43°40.6'N 079°37.8'W", magVar: '10°W', transAlt: '18,000 ft / FL180', elevFt: 569, atis: '120.82', ground: '121.90', tower: '118.70', approach: '124.47', defaultWx: { wdir: 240, wspd: 15, oat: 12, qnh: 1017 }, runways: [{ id: '23', hdg: 237, lengthFt: 11120, widthFt: 200, elev: 557, ils: '111.50 MHz', cat: 'CAT IIIA', pcn: '90/F/B/W/T' }, { id: '05', hdg: 57, lengthFt: 11120, widthFt: 200, elev: 525, ils: '109.10 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }, { id: '24R', hdg: 237, lengthFt: 11050, widthFt: 200, elev: 569, ils: '110.30 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }, { id: '06L', hdg: 57, lengthFt: 11050, widthFt: 200, elev: 536, ils: '109.30 MHz', cat: 'CAT IIIA', pcn: '90/F/B/W/T' }] },
+      { icao: 'WSSS', name: 'Singapore Changi', coords: "01°21.6'N 103°59.4'E", magVar: '0°E', transAlt: '11,000 ft / FL130', elevFt: 22, atis: '128.60', ground: '121.72', tower: '118.60', approach: '120.30', defaultWx: { wdir: 40, wspd: 11, oat: 31, qnh: 1010 }, runways: [{ id: '02L', hdg: 23, lengthFt: 13123, widthFt: 197, elev: 22, ils: '110.90 MHz', cat: 'CAT II', pcn: '98/F/B/W/T' }, { id: '20R', hdg: 203, lengthFt: 13123, widthFt: 197, elev: 15, ils: '108.90 MHz', cat: 'CAT II', pcn: '98/F/B/W/T' }, { id: '02C', hdg: 23, lengthFt: 13123, widthFt: 197, elev: 20, ils: '109.70 MHz', cat: 'CAT II', pcn: '98/F/B/W/T' }, { id: '20C', hdg: 203, lengthFt: 13123, widthFt: 197, elev: 14, ils: '108.30 MHz', cat: 'CAT II', pcn: '98/F/B/W/T' }] },
+      { icao: 'VHHH', name: 'Hong Kong Chek Lap Kok', coords: "22°18.5'N 113°54.9'E", magVar: '2°W', transAlt: '9,000 ft / FL110', elevFt: 28, atis: '128.20', ground: '121.60', tower: '118.20', approach: '119.10', defaultWx: { wdir: 80, wspd: 14, oat: 27, qnh: 1013 }, runways: [{ id: '07R', hdg: 74, lengthFt: 12467, widthFt: 197, elev: 28, ils: '109.30 MHz', cat: 'CAT IIIA', pcn: '100/F/B/W/T' }, { id: '25L', hdg: 254, lengthFt: 12467, widthFt: 197, elev: 24, ils: '108.90 MHz', cat: 'CAT II', pcn: '100/F/B/W/T' }, { id: '07L', hdg: 74, lengthFt: 12467, widthFt: 197, elev: 26, ils: '111.10 MHz', cat: 'CAT IIIA', pcn: '100/F/B/W/T' }, { id: '25R', hdg: 254, lengthFt: 12467, widthFt: 197, elev: 22, ils: '110.90 MHz', cat: 'CAT II', pcn: '100/F/B/W/T' }] },
+      { icao: 'ZGGG', name: 'Guangzhou Baiyun Intl', coords: "23°23.5'N 113°17.9'E", magVar: '2°W', transAlt: '9,850 ft / FL118', elevFt: 50, atis: '128.60', ground: '121.65', tower: '118.10', approach: '119.70', defaultWx: { wdir: 20, wspd: 11, oat: 26, qnh: 1014 }, runways: [{ id: '02R', hdg: 18, lengthFt: 12467, widthFt: 197, elev: 50, ils: '110.30 MHz', cat: 'CAT II', pcn: '95/R/B/W/T' }, { id: '20L', hdg: 198, lengthFt: 12467, widthFt: 197, elev: 44, ils: '111.70 MHz', cat: 'CAT I', pcn: '95/R/B/W/T' }, { id: '01', hdg: 18, lengthFt: 11811, widthFt: 148, elev: 48, ils: '109.90 MHz', cat: 'CAT II', pcn: '90/R/B/W/T' }, { id: '19', hdg: 198, lengthFt: 11811, widthFt: 148, elev: 42, ils: '108.70 MHz', cat: 'CAT I', pcn: '90/R/B/W/T' }] },
+      { icao: 'ZGSZ', name: 'Shenzhen Baoan Intl', coords: "22°38.4'N 113°48.6'E", magVar: '2°W', transAlt: '9,850 ft / FL118', elevFt: 13, atis: '127.45', ground: '121.75', tower: '118.30', approach: '120.50', defaultWx: { wdir: 150, wspd: 10, oat: 27, qnh: 1013 }, runways: [{ id: '16', hdg: 155, lengthFt: 12467, widthFt: 197, elev: 13, ils: '111.30 MHz', cat: 'CAT I', pcn: '92/R/B/W/T' }, { id: '34', hdg: 335, lengthFt: 12467, widthFt: 197, elev: 11, ils: '109.50 MHz', cat: 'CAT I', pcn: '92/R/B/W/T' }] },
+      { icao: 'RCTP', name: 'Taipei Taoyuan Intl', coords: "25°04.6'N 121°13.9'E", magVar: '4°W', transAlt: '11,000 ft / FL130', elevFt: 106, atis: '127.60', ground: '121.70', tower: '118.70', approach: '125.10', defaultWx: { wdir: 50, wspd: 16, oat: 24, qnh: 1015 }, runways: [{ id: '05L', hdg: 52, lengthFt: 12008, widthFt: 197, elev: 98, ils: '109.50 MHz', cat: 'CAT II', pcn: '92/F/B/W/T' }, { id: '23R', hdg: 232, lengthFt: 12008, widthFt: 197, elev: 106, ils: '110.70 MHz', cat: 'CAT I', pcn: '92/F/B/W/T' }, { id: '05R', hdg: 52, lengthFt: 12467, widthFt: 197, elev: 95, ils: '111.90 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '23L', hdg: 232, lengthFt: 12467, widthFt: 197, elev: 104, ils: '108.90 MHz', cat: 'CAT I', pcn: '95/F/B/W/T' }] },
+      { icao: 'RPLL', name: 'Manila Ninoy Aquino Intl', coords: "14°30.5'N 121°01.1'E", magVar: '2°W', transAlt: '11,000 ft / FL130', elevFt: 75, atis: '126.40', ground: '121.80', tower: '118.10', approach: '119.70', defaultWx: { wdir: 60, wspd: 12, oat: 31, qnh: 1011 }, runways: [{ id: '06', hdg: 61, lengthFt: 12260, widthFt: 197, elev: 52, ils: '109.10 MHz', cat: 'CAT I', pcn: '86/F/B/W/T' }, { id: '24', hdg: 241, lengthFt: 12260, widthFt: 197, elev: 75, ils: '111.30 MHz', cat: 'CAT I', pcn: '86/F/B/W/T' }] },
+      { icao: 'VTBS', name: 'Bangkok Suvarnabhumi', coords: "13°41.1'N 100°44.9'E", magVar: '0°W', transAlt: '11,000 ft / FL130', elevFt: 5, atis: '127.80', ground: '121.65', tower: '118.20', approach: '124.35', defaultWx: { wdir: 190, wspd: 11, oat: 32, qnh: 1010 }, runways: [{ id: '19L', hdg: 194, lengthFt: 13123, widthFt: 197, elev: 5, ils: '110.10 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '01R', hdg: 14, lengthFt: 13123, widthFt: 197, elev: 5, ils: '109.50 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '19R', hdg: 194, lengthFt: 12139, widthFt: 197, elev: 5, ils: '110.50 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '01L', hdg: 14, lengthFt: 12139, widthFt: 197, elev: 5, ils: '109.10 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }] },
+      { icao: 'VTSP', name: 'Phuket International', coords: "08°06.8'N 098°19.0'E", magVar: '0°W', transAlt: '11,000 ft / FL130', elevFt: 82, atis: '126.20', ground: '121.90', tower: '118.10', approach: '124.70', defaultWx: { wdir: 270, wspd: 10, oat: 31, qnh: 1010 }, runways: [{ id: '27', hdg: 270, lengthFt: 9843, widthFt: 148, elev: 82, ils: '110.30 MHz', cat: 'CAT I', pcn: '76/F/B/W/T' }, { id: '09', hdg: 90, lengthFt: 9843, widthFt: 148, elev: 21, ils: 'VOR/DME', cat: 'NPA', pcn: '76/F/B/W/T' }] },
+      { icao: 'RJTT', name: 'Tokyo Haneda', coords: "35°33.2'N 139°46.9'E", magVar: '7°W', transAlt: '14,000 ft / FL140', elevFt: 35, atis: '128.80', ground: '121.70', tower: '118.10', approach: '119.10', defaultWx: { wdir: 340, wspd: 15, oat: 18, qnh: 1015 }, runways: [{ id: '34R', hdg: 337, lengthFt: 11024, widthFt: 197, elev: 35, ils: '108.90 MHz', cat: 'CAT IIIB', pcn: '92/F/B/W/T' }, { id: '16L', hdg: 157, lengthFt: 11024, widthFt: 197, elev: 28, ils: '110.90 MHz', cat: 'CAT I', pcn: '92/F/B/W/T' }, { id: '34L', hdg: 337, lengthFt: 9843, widthFt: 197, elev: 24, ils: '111.70 MHz', cat: 'CAT IIIB', pcn: '92/F/B/W/T' }, { id: '16R', hdg: 157, lengthFt: 9843, widthFt: 197, elev: 22, ils: '110.50 MHz', cat: 'CAT I', pcn: '92/F/B/W/T' }, { id: '05', hdg: 51, lengthFt: 8202, widthFt: 197, elev: 30, ils: '111.35 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }] },
+      { icao: 'RJAA', name: 'Tokyo Narita Intl', coords: "35°45.9'N 140°23.2'E", magVar: '7°W', transAlt: '14,000 ft / FL140', elevFt: 141, atis: '128.25', ground: '121.95', tower: '118.20', approach: '124.20', defaultWx: { wdir: 335, wspd: 14, oat: 17, qnh: 1015 }, runways: [{ id: '34L', hdg: 336, lengthFt: 13123, widthFt: 197, elev: 135, ils: '111.90 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '16R', hdg: 156, lengthFt: 13123, widthFt: 197, elev: 141, ils: '111.50 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '34R', hdg: 336, lengthFt: 8202, widthFt: 197, elev: 130, ils: '110.70 MHz', cat: 'CAT IIIA', pcn: '90/F/B/W/T' }] },
+      { icao: 'RKSI', name: 'Seoul Incheon Intl', coords: "37°27.8'N 126°26.4'E", magVar: '8°W', transAlt: '14,000 ft / FL140', elevFt: 23, atis: '128.40', ground: '121.75', tower: '118.20', approach: '119.10', defaultWx: { wdir: 330, wspd: 13, oat: 14, qnh: 1018 }, runways: [{ id: '33L', hdg: 333, lengthFt: 12303, widthFt: 197, elev: 23, ils: '109.70 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '15R', hdg: 153, lengthFt: 12303, widthFt: 197, elev: 22, ils: '109.10 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '34R', hdg: 333, lengthFt: 13123, widthFt: 197, elev: 23, ils: '108.50 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '16L', hdg: 153, lengthFt: 13123, widthFt: 197, elev: 21, ils: '111.70 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }] },
+      { icao: 'YSSY', name: 'Sydney Kingsford Smith', coords: "33°56.8'S 151°10.6'E", magVar: '12°E', transAlt: '10,000 ft / FL110', elevFt: 21, atis: '126.25', ground: '121.70', tower: '120.50', approach: '124.40', defaultWx: { wdir: 170, wspd: 16, oat: 24, qnh: 1014 }, runways: [{ id: '16R', hdg: 168, lengthFt: 12999, widthFt: 148, elev: 14, ils: '109.50 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }, { id: '34L', hdg: 348, lengthFt: 12999, widthFt: 148, elev: 21, ils: '110.10 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }, { id: '16L', hdg: 168, lengthFt: 7999, widthFt: 148, elev: 12, ils: '110.90 MHz', cat: 'CAT I', pcn: '82/F/B/W/T' }, { id: '34R', hdg: 348, lengthFt: 7999, widthFt: 148, elev: 16, ils: '109.90 MHz', cat: 'CAT I', pcn: '82/F/B/W/T' }] },
+      { icao: 'NZAA', name: 'Auckland International', coords: "37°00.5'S 174°47.5'E", magVar: '19°E', transAlt: '13,000 ft / FL150', elevFt: 23, atis: '127.80', ground: '121.90', tower: '118.70', approach: '124.30', defaultWx: { wdir: 230, wspd: 15, oat: 19, qnh: 1015 }, runways: [{ id: '23L', hdg: 232, lengthFt: 11926, widthFt: 148, elev: 23, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '88/R/B/W/T' }, { id: '05R', hdg: 52, lengthFt: 11926, widthFt: 148, elev: 14, ils: '109.90 MHz', cat: 'CAT I', pcn: '88/R/B/W/T' }] },
+      { icao: 'CUSTOM', name: 'Custom Airport / Strip', coords: "00°00.0'N 000°00.0'E", magVar: '0°E', transAlt: '10,000 ft / FL110', elevFt: 500, atis: '122.80', ground: '121.60', tower: '122.80', approach: '124.00', defaultWx: { wdir: 270, wspd: 10, oat: 20, qnh: 1013 }, runways: [{ id: 'CUSTOM', hdg: 270, lengthFt: 10500, widthFt: 150, elev: 500, ils: 'VISUAL', cat: 'VFR', pcn: '60/F/B/W/T' }] }
     ];
+
+    function getReciprocalRunwayId(id) {
+      const m = String(id).match(/^(\d{2})([LRC]?)$/);
+      if (!m) return '';
+      const num = ((parseInt(m[1], 10) + 17) % 36) + 1;
+      const side = m[2] === 'L' ? 'R' : m[2] === 'R' ? 'L' : m[2];
+      return `${String(num).padStart(2, '0')}${side}`;
+    }
+
+    function openAirportChartsModal(icao) {
+      const cleanIcao = (icao || 'VABB').toUpperCase();
+      const ap = AIRPORTS_DB.find(a => a.icao === cleanIcao) || AIRPORTS_DB[0];
+      document.getElementById('chart-modal-title').textContent = `${ap.icao} — ${ap.name}`;
+      const coordsEl = document.getElementById('chart-modal-coords');
+      if (coordsEl) coordsEl.textContent = `${ap.coords || "19°05.3'N 072°52.1'E"} • VAR ${ap.magVar || '0°'}`;
+
+      // Build Realistic Jeppesen-Style Aerodrome Taxiway, Apron, ILS Feathers & Runway Markings Diagram
+      const primaryPairs = ap.runways.filter((_, idx) => idx % 2 === 0);
+      const chartSvgContent = primaryPairs.map((r, i) => {
+        const recipId = getReciprocalRunwayId(r.id);
+        const yOff = primaryPairs.length === 1 ? 105 : 88 + i * 34;
+        const twyY = yOff + 18;
+        const rotDeg = r.hdg - 90;
+        const hasIls = r.ils && !r.ils.includes('NO ILS') && !r.ils.includes('VISUAL');
+
+        return `
+          <g transform="rotate(${rotDeg} 170 110)">
+            <!-- Parallel Taxiway Network (TWY A / B) & Connectors -->
+            <line x1="62" y1="${twyY}" x2="278" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="3.2" stroke-linecap="round" />
+            <line x1="68" y1="${yOff + 5}" x2="68" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="2.6" />
+            <line x1="125" y1="${yOff + 5}" x2="125" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="2.6" />
+            <line x1="215" y1="${yOff + 5}" x2="215" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="2.6" />
+            <line x1="272" y1="${yOff + 5}" x2="272" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="2.6" />
+
+            <!-- Taxiway Designator Badges -->
+            <g transform="translate(102, ${twyY + 9}) rotate(${-rotDeg})">
+              <rect x="-7" y="-5" width="14" height="10" rx="2" fill="#0b1220" stroke="#eab308" stroke-width="0.8" />
+              <text x="0" y="2.5" text-anchor="middle" fill="#facc15" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="800">${i === 0 ? 'A' : 'B'}</text>
+            </g>
+            <g transform="translate(238, ${twyY + 9}) rotate(${-rotDeg})">
+              <rect x="-7" y="-5" width="14" height="10" rx="2" fill="#0b1220" stroke="#eab308" stroke-width="0.8" />
+              <text x="0" y="2.5" text-anchor="middle" fill="#facc15" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="800">${i === 0 ? 'E' : 'M'}</text>
+            </g>
+
+            <!-- ILS Approach Localizer Feathers (Green Cones) -->
+            ${hasIls ? `
+              <polygon points="56,${yOff + 5} 14,${yOff - 3} 14,${yOff + 13}" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.45" stroke-width="0.7" />
+              <polygon points="284,${yOff + 5} 326,${yOff - 3} 326,${yOff + 13}" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.45" stroke-width="0.7" />
+            ` : ''}
+
+            <!-- Asphalt Runway Strip with Shoulders -->
+            <rect x="56" y="${yOff - 1}" width="228" height="12" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="1" />
+            <!-- Runway Threshold Piano Keys -->
+            <line x1="61" y1="${yOff + 1.5}" x2="61" y2="${yOff + 8.5}" stroke="#f8fafc" stroke-width="2.2" stroke-dasharray="1.3 1" />
+            <line x1="279" y1="${yOff + 1.5}" x2="279" y2="${yOff + 8.5}" stroke="#f8fafc" stroke-width="2.2" stroke-dasharray="1.3 1" />
+            <!-- Touchdown Aiming Point Bars -->
+            <rect x="74" y="${yOff + 1.5}" width="7" height="1.8" fill="#f8fafc" fill-opacity="0.85" />
+            <rect x="74" y="${yOff + 6.7}" width="7" height="1.8" fill="#f8fafc" fill-opacity="0.85" />
+            <rect x="259" y="${yOff + 1.5}" width="7" height="1.8" fill="#f8fafc" fill-opacity="0.85" />
+            <rect x="259" y="${yOff + 6.7}" width="7" height="1.8" fill="#f8fafc" fill-opacity="0.85" />
+            <!-- Centerline Dashes -->
+            <line x1="86" y1="${yOff + 5}" x2="254" y2="${yOff + 5}" stroke="#f8fafc" stroke-opacity="0.75" stroke-dasharray="7 5" stroke-width="1.1" />
+
+            <!-- Upright Readable Runway Threshold Labels -->
+            <g transform="translate(38, ${yOff + 5}) rotate(${-rotDeg})">
+              <rect x="-13" y="-7" width="26" height="14" rx="3" fill="#070d19" stroke="#38bdf8" stroke-width="1" />
+              <text x="0" y="3" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="7.5" font-weight="800">${r.id}</text>
+            </g>
+            ${recipId ? `
+              <g transform="translate(302, ${yOff + 5}) rotate(${-rotDeg})">
+                <rect x="-13" y="-7" width="26" height="14" rx="3" fill="#070d19" stroke="#fbbf24" stroke-width="1" />
+                <text x="0" y="3" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="7.5" font-weight="800">${recipId}</text>
+              </g>
+            ` : ''}
+          </g>
+        `;
+      }).join('');
+
+      document.getElementById('airport-charts-body').innerHTML = `
+        <!-- Top Jeppesen Frequency & Transition Strip -->
+        <div class="grid grid-cols-4 gap-1.5 text-center">
+          <div class="bg-[#0b1220] p-2 rounded-xl border border-[#1e2d42]">
+            <span class="block text-[8px] uppercase text-slate-400 font-bold">ATIS</span>
+            <span class="font-mono text-[11px] font-extrabold text-sky-300 mt-0.5 block">${ap.atis}</span>
+          </div>
+          <div class="bg-[#0b1220] p-2 rounded-xl border border-[#1e2d42]">
+            <span class="block text-[8px] uppercase text-slate-400 font-bold">GROUND</span>
+            <span class="font-mono text-[11px] font-extrabold text-amber-300 mt-0.5 block">${ap.ground || '121.90'}</span>
+          </div>
+          <div class="bg-[#0b1220] p-2 rounded-xl border border-[#1e2d42]">
+            <span class="block text-[8px] uppercase text-slate-400 font-bold">TOWER</span>
+            <span class="font-mono text-[11px] font-extrabold text-emerald-300 mt-0.5 block">${ap.tower}</span>
+          </div>
+          <div class="bg-[#0b1220] p-2 rounded-xl border border-[#1e2d42]">
+            <span class="block text-[8px] uppercase text-slate-400 font-bold">APP / DEP</span>
+            <span class="font-mono text-[11px] font-extrabold text-purple-300 mt-0.5 block">${ap.approach || '124.20'}</span>
+          </div>
+        </div>
+
+        <!-- Secondary Airport Metadata Bar -->
+        <div class="flex items-center justify-between bg-[#0b1220] px-3 py-1.5 rounded-xl border border-[#1e2d42] font-mono text-[10px]">
+          <span class="text-slate-400">ELEV: <strong class="text-white">${formatNum(ap.elevFt)} ft</strong></span>
+          <span class="text-slate-400">TRANS: <strong class="text-amber-300">${ap.transAlt || '5,000 ft / FL150'}</strong></span>
+          <span class="text-emerald-400 font-bold">AIRAC 2612</span>
+        </div>
+
+        <!-- Realistic Jeppesen Aerodrome Chart Plate SVG -->
+        <div class="bg-[#050912] rounded-2xl p-2.5 border border-[#1e2d42] relative overflow-hidden">
+          <div class="flex items-center justify-between px-1 mb-1">
+            <span class="text-[9px] font-mono font-extrabold uppercase tracking-wider text-slate-300">AERODROME & TAXIWAY LAYOUT</span>
+            <span class="text-[9px] font-mono text-sky-400">NOT TO SCALE • EFB</span>
+          </div>
+
+          <svg viewBox="0 0 340 220" class="w-full h-56 select-none">
+            <defs>
+              <pattern id="jep-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e2d42" stroke-width="0.5" stroke-opacity="0.45" />
+              </pattern>
+            </defs>
+            <rect width="340" height="220" rx="10" fill="url(#jep-grid)" />
+
+            <!-- Aerodrome Boundary Perimeter -->
+            <polygon points="45,35 295,28 312,185 32,192" fill="#0b1322" fill-opacity="0.55" stroke="#1e2d42" stroke-dasharray="5 4" stroke-width="1" />
+
+            <!-- Main Passenger Terminal Apron & Concourses -->
+            <g transform="translate(122, 24)">
+              <rect x="0" y="0" width="96" height="24" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1" />
+              <rect x="14" y="4" width="68" height="10" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="0.8" />
+              <text x="48" y="11.5" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="700">MAIN TERMINAL APRON</text>
+              <text x="48" y="21" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="5.5">GATES T1 / T2 • STANDS 1-42</text>
+            </g>
+
+            <!-- Cargo / Remote Apron -->
+            <g transform="translate(22, 168)">
+              <rect x="0" y="0" width="74" height="18" rx="3" fill="#1e293b" stroke="#f59e0b" stroke-opacity="0.4" stroke-width="0.9" />
+              <text x="37" y="11" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="6" font-weight="700">CARGO / GA APRON</text>
+            </g>
+
+            <!-- Compass Rose Ring -->
+            <circle cx="170" cy="110" r="82" fill="none" stroke="#38bdf8" stroke-opacity="0.18" stroke-dasharray="3 3" stroke-width="1" />
+            <text x="170" y="22" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="8" font-weight="800">N 360°</text>
+            <text x="326" y="113" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="7.5">090°</text>
+            <text x="170" y="213" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="7.5">180°</text>
+            <text x="15" y="113" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="7.5">270°</text>
+
+            <!-- Runways, Taxiways, Markings & ILS Cones -->
+            ${chartSvgContent}
+
+            <!-- Chart Legend Footer -->
+            <g transform="translate(198, 198)">
+              <rect x="0" y="0" width="8" height="4" fill="#1e293b" stroke="#64748b" stroke-width="0.7" />
+              <text x="11" y="4" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="6">RWY</text>
+              <line x1="32" y1="2" x2="42" y2="2" stroke="#eab308" stroke-width="2" />
+              <text x="45" y="4" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="6">TWY</text>
+              <polygon points="68,2 76,0 76,4" fill="#10b981" fill-opacity="0.5" />
+              <text x="79" y="4" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="6">ILS LOC</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Detailed Runway Physical & ILS Data Table -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Runway Physical & ILS Approach Data</span>
+            <span class="font-mono text-[9px] text-slate-400">ELEV / PCN / ILS</span>
+          </div>
+          ${ap.runways.map(r => `
+            <div class="bg-[#0b1220] p-2.5 rounded-xl border border-[#1e2d42] flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-xs font-extrabold text-amber-300">RWY ${r.id}</span>
+                  <span class="font-mono text-xs font-bold text-white">CRS ${String(r.hdg).padStart(3, '0')}°</span>
+                  <span class="font-mono text-[10px] text-slate-400">TDZE ${r.elev || ap.elevFt}'</span>
+                </div>
+                <span class="text-[10px] text-slate-400 block mt-1">
+                  Dim: <strong class="font-mono text-slate-200">${formatNum(r.lengthFt)} × ${r.widthFt || 150} ft</strong> • <span class="font-mono text-[9px] text-slate-500">${r.pcn || '85/F/B/W/T'}</span>
+                </span>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="font-mono text-xs font-extrabold text-sky-300 block">${r.ils || 'ILS / RNAV'}</span>
+                <span class="inline-block mt-1 px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-400/35 font-mono text-[9px] font-bold text-emerald-300">${r.cat || 'CAT I'}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      playCockpitSfx('tap');
+      document.getElementById('airport-charts-modal').classList.remove('hidden');
+    }
+
+    function closeAirportChartsModal() {
+      document.getElementById('airport-charts-modal').classList.add('hidden');
+    }
 
     // App State
     let activeBottomTab = 'profile';
@@ -2320,11 +2420,6 @@
     let selectedRouteAirline = 'All';
     let customVaRoutes = JSON.parse(localStorage.getItem('if_custom_va_routes_v1') || '[]');
 
-    /**
-     * =========================================================================
-     * CUSTOM ROUTE AIRLINE + AIRCRAFT PHOTOS (10 SLOTS PER ROUTE)
-     * =========================================================================
-     */
     const ROUTE_CUSTOM_PHOTOS = {
       'va-1': ['', '', '', '', '', '', '', '', '', ''],
       'va-2': ['', '', '', '', '', '', '', '', '', ''],
@@ -2345,6 +2440,7 @@
 
     function getRoutePhotosList(r) {
       if (!r) return [];
+      const inAppSaved = Array.isArray(userSavedRoutePhotos[r.id]) ? userSavedRoutePhotos[r.id] : [];
       const customSlots = (ROUTE_CUSTOM_PHOTOS[r.id] || r.photos || [])
         .map(u => (typeof u === 'string' && u.trim().startsWith('http') ? u.trim() : ''))
         .filter(Boolean);
@@ -2355,7 +2451,7 @@
       const matchedAc = AIRCRAFT_FLEET.find(a => a.icao.toUpperCase() === r.aircraftIcao.toUpperCase());
       const acFallback = matchedAc ? [0, 1, 2, 3].map(i => getRealPhotoForSlot(matchedAc, i)).filter(Boolean) : [];
 
-      const merged = [...customSlots, ...autoFetched, ...acFallback];
+      const merged = [...inAppSaved, ...customSlots, ...autoFetched, ...acFallback];
       const unique = [...new Set(merged)].slice(0, 10);
       return unique;
     }
@@ -2858,6 +2954,13 @@
           </button>
 
           <div class="absolute top-14 right-3 z-20 flex items-center gap-1.5">
+            <button
+              type="button"
+              onclick="openCustomPhotoManagerModal('aircraft')"
+              class="px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/45 text-[10px] font-bold text-amber-200 hover:bg-amber-500/40"
+            >
+              + Photo
+            </button>
             <span id="modal-view-badge" class="px-2 py-0.5 rounded-md bg-[#070d19]/90 border border-white/15 font-mono text-[10px] font-bold text-slate-200">
               1 / 4 • Real Photo 1
             </span>
@@ -3248,7 +3351,7 @@
 
     /**
      * =========================================================================
-     * EFB ONBOARD PERFORMANCE TOOL (OPT) + LANDING + TOD + LIVE METAR
+     * EFB ONBOARD PERFORMANCE TOOL (OPT) + LANDING + TOD + ENDURANCE + HOLDING
      * =========================================================================
      */
     function initPerformancePlanner() {
@@ -3267,6 +3370,7 @@
       onPerfAircraftChange(false);
       onPerfAirportChange(false, true);
       recalcPerformance();
+      recalcEnduranceAndHolding();
     }
 
     function getSelectedPerfAircraft() {
@@ -3454,7 +3558,7 @@
 
       const btn = document.getElementById('fetch-metar-btn');
       const origHTML = btn.innerHTML;
-      btn.innerHTML = `<span>Syncing ${icao}...</span>`;
+      btn.innerHTML = `<span>Syncing...</span>`;
       btn.disabled = true;
 
       const endpoints = [
@@ -3814,6 +3918,46 @@
       if (todDistEl) todDistEl.textContent = `${todNm} NM`;
       if (todVsEl) todVsEl.textContent = `-${formatNum(targetVs)} fpm`;
       if (todTimeEl) todTimeEl.textContent = `${descMins} mins`;
+    }
+
+    // Feature 5: In-Flight Fuel Endurance & Holding Pattern Entry Calculator
+    function recalcEnduranceAndHolding() {
+      const remFuel = Math.max(0, Number(document.getElementById('end-fuel-rem')?.value) || 0);
+      const burnRate = Math.max(10, Number(document.getElementById('end-fuel-flow')?.value) || 5000);
+      const totalHrs = remFuel / burnRate;
+      const hrs = Math.floor(totalHrs);
+      const mins = Math.round((totalHrs - hrs) * 60);
+
+      const endEl = document.getElementById('out-endurance-time');
+      if (endEl) {
+        endEl.textContent = `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
+        endEl.className = totalHrs < 0.75
+          ? 'font-mono text-xs font-extrabold text-rose-400 block mt-0.5'
+          : 'font-mono text-xs font-extrabold text-emerald-300 block mt-0.5';
+      }
+
+      const acHdg = ((Number(document.getElementById('hold-ac-hdg')?.value) || 360) % 360 + 360) % 360;
+      const inbCrs = ((Number(document.getElementById('hold-inb-crs')?.value) || 360) % 360 + 360) % 360;
+      const turnDir = document.getElementById('hold-turn-dir')?.value || 'R';
+      const outbCrs = ((inbCrs + 180) % 360) || 360;
+
+      // Standard FAA/ICAO 70-degree sector holding entry logic
+      const relAngle = ((acHdg - outbCrs) + 360) % 360;
+      let entryType = 'DIRECT ENTRY';
+      if (turnDir === 'R') {
+        if (relAngle >= 0 && relAngle <= 70) entryType = 'TEARDROP (OFFSET) ENTRY';
+        else if (relAngle > 70 && relAngle < 180) entryType = 'PARALLEL ENTRY';
+        else entryType = 'DIRECT ENTRY';
+      } else {
+        if (relAngle >= 290 && relAngle < 360) entryType = 'TEARDROP (OFFSET) ENTRY';
+        else if (relAngle > 180 && relAngle < 290) entryType = 'PARALLEL ENTRY';
+        else entryType = 'DIRECT ENTRY';
+      }
+
+      const entryEl = document.getElementById('out-hold-entry');
+      const outbEl = document.getElementById('out-hold-outb');
+      if (entryEl) entryEl.textContent = entryType;
+      if (outbEl) outbEl.textContent = `OUTB ${String(outbCrs).padStart(3, '0')}°`;
     }
 
     // Airport Coordinates for Quick Route Fuel & Distance Estimator
@@ -4739,15 +4883,21 @@
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
-          <div class="bg-[#0b1220] p-3 rounded-xl border border-[#1e2d42]">
-            <span class="text-[9px] font-bold uppercase text-sky-400">Departure Origin</span>
+          <div onclick="openAirportChartsModal('${r.dep}')" class="bg-[#0b1220] p-3 rounded-xl border border-[#1e2d42] hover:border-sky-400/50 cursor-pointer transition">
+            <div class="flex items-center justify-between">
+              <span class="text-[9px] font-bold uppercase text-sky-400">Departure</span>
+              <span class="font-mono text-[8px] text-amber-300 underline">ILS/Chart ↗</span>
+            </div>
             <span class="font-mono text-lg font-extrabold text-white block mt-0.5">${r.dep}</span>
-            <span class="text-[11px] text-slate-300 block mt-0.5">${r.depName}</span>
+            <span class="text-[11px] text-slate-300 block mt-0.5 truncate">${r.depName}</span>
           </div>
-          <div class="bg-[#0b1220] p-3 rounded-xl border border-[#1e2d42]">
-            <span class="text-[9px] font-bold uppercase text-emerald-400">Arrival Destination</span>
+          <div onclick="openAirportChartsModal('${r.arr}')" class="bg-[#0b1220] p-3 rounded-xl border border-[#1e2d42] hover:border-emerald-400/50 cursor-pointer transition">
+            <div class="flex items-center justify-between">
+              <span class="text-[9px] font-bold uppercase text-emerald-400">Arrival</span>
+              <span class="font-mono text-[8px] text-amber-300 underline">ILS/Chart ↗</span>
+            </div>
             <span class="font-mono text-lg font-extrabold text-white block mt-0.5">${r.arr}</span>
-            <span class="text-[11px] text-slate-300 block mt-0.5">${r.arrName}</span>
+            <span class="text-[11px] text-slate-300 block mt-0.5 truncate">${r.arrName}</span>
           </div>
         </div>
 
