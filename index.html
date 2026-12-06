@@ -10,80 +10,12 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#070d19" />
-  <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23070d19'/%3E%3Crect x='20' y='20' width='472' height='472' rx='96' fill='none' stroke='%2338bdf8' stroke-width='14' stroke-opacity='0.45'/%3E%3Ccircle cx='256' cy='256' r='168' fill='none' stroke='%2338bdf8' stroke-width='6' stroke-dasharray='16 12' stroke-opacity='0.35'/%3E%3Cpath d='M364 388 332 234l68-68c28-28 38-66 28-84-18-10-56 0-84 28l-68 68-154-32c-10-2-18 2-22 10l-6 10c-4 10-2 20 6 26l108 66-38 56H104l-18 18 56 38 38 56 18-18v-56l56-38 66 108c6 8 16 10 26 6l10-6c8-4 12-12 10-22z' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <link id="apple-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23070d19'/%3E%3Cpath d='M364 388 332 234l68-68c28-28 38-66 28-84-18-10-56 0-84 28l-68 68-154-32c-10-2-18 2-22 10l-6 10c-4 10-2 20 6 26l108 66-38 56H104l-18 18 56 38 38 56 18-18v-56l56-38 66 108c6 8 16 10 26 6l10-6c8-4 12-12 10-22z' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <link id="pwa-manifest-link" rel="manifest" href="" />
-  <script>
-    const APP_BUILD_VERSION = '2026.12.06.v14';
-    (function setupNativePWA() {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 512;
-        canvas.height = 512;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = '#070d19';
-          ctx.fillRect(0, 0, 512, 512);
-          const grad = ctx.createRadialGradient(256, 220, 30, 256, 256, 260);
-          grad.addColorStop(0, 'rgba(56, 189, 248, 0.32)');
-          grad.addColorStop(1, 'rgba(7, 13, 25, 0)');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, 512, 512);
-
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 12;
-          ctx.beginPath();
-          ctx.arc(256, 256, 184, 0, Math.PI * 2);
-          ctx.stroke();
-
-          const p = new Path2D('M364 388 332 234l68-68c28-28 38-66 28-84-18-10-56 0-84 28l-68 68-154-32c-10-2-18 2-22 10l-6 10c-4 10-2 20 6 26l108 66-38 56H104l-18 18 56 38 38 56 18-18v-56l56-38 66 108c6 8 16 10 26 6l10-6c8-4 12-12 10-22z');
-          ctx.fillStyle = '#38bdf8';
-          ctx.fill(p);
-
-          ctx.fillStyle = '#fbbf24';
-          ctx.font = 'bold 34px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('EFB', 256, 466);
-        }
-
-        const pngIconUrl = canvas.toDataURL('image/png');
-        const appleIcon = document.getElementById('apple-icon-link');
-        if (appleIcon) appleIcon.href = pngIconUrl;
-
-        const manifestObj = {
-          name: 'IF Flight Deck — EFB & Pilot Logbook',
-          short_name: 'IF Flight Deck',
-          description: 'Infinite Flight Simulator Companion EFB, Performance OPT, VA Routes & Checklists',
-          start_url: window.location.origin + '/',
-          scope: window.location.origin + '/',
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#070d19',
-          theme_color: '#070d19',
-          icons: [
-            {
-              src: pngIconUrl,
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable'
-            }
-          ]
-        };
-
-        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const manifestLink = document.getElementById('pwa-manifest-link');
-        if (manifestLink) manifestLink.href = manifestUrl;
-
-        if ('serviceWorker' in navigator && location.protocol === 'https:') {
-          const swCode = `
-            const CACHE_NAME = 'if-flight-deck-${APP_BUILD_VERSION}';
-            self.addEventListener('install', (e) => self.skipWaiting());
-            self.addEventListener('activate', (e) => {
+  <link rel="icon" type="image/png" href="/IF-Flight-Deck/airplane.png" />
+  <link rel="apple-touch-icon" href="/IF-Flight-Deck/airplane.png" />
   <link rel="manifest" href="/IF-Flight-Deck/manifest.json" />
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/IF-Flight-Deck/sw.js');
+      navigator.serviceWorker.register('/IF-Flight-Deck/sw.js').catch(() => {});
     }
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -2303,7 +2235,7 @@
     // Instant Zero-Delay Preloaded Custom Sound Effects
     const CUSTOM_SOUNDS = {
       tap: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/soundshelfstudio-ui-click-deep-512211.mp3',
-      slide: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3', // <-- Yahan apna Photo Slide sound link paste karein
+      slide: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3',
       switch_on: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/virtual_vibes-single-mouse-click-sound-hd-379373.mp3',
       switch_off: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/justsomesounds-click-sound-432501.mp3',
       chime: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3',
@@ -2391,22 +2323,19 @@
     /**
      * =========================================================================
      * CUSTOM ROUTE AIRLINE + AIRCRAFT PHOTOS (10 SLOTS PER ROUTE)
-     * Tip: Kisi bhi route ID (jaise 'rw-1', 'va-1') ke andar apni pasand ke
-     * 8 se 10 image URLs paste karein — blank chhodne par us Airline + Aircraft
-     * ki real photos automatically fetch hongi!
      * =========================================================================
      */
     const ROUTE_CUSTOM_PHOTOS = {
-      'va-1': ['', '', '', '', '', '', '', '', '', ''], // Air India Boeing 777-300ER
-      'va-2': ['', '', '', '', '', '', '', '', '', ''], // Air India Boeing 787-9
-      'va-3': ['', '', '', '', '', '', '', '', '', ''], // IndiGo Airbus A321neo
-      'va-4': ['', '', '', '', '', '', '', '', '', ''], // IndiGo Airbus A320neo
-      'va-5': ['', '', '', '', '', '', '', '', '', ''], // Emirates Airbus A380-800
-      'va-6': ['', '', '', '', '', '', '', '', '', ''], // Emirates Airbus A380-800
-      'va-7': ['', '', '', '', '', '', '', '', '', ''], // Qatar Airways Boeing 777-200LR
-      'va-8': ['', '', '', '', '', '', '', '', '', ''], // Lufthansa Boeing 747-8
-      'rw-1': ['', '', '', '', '', '', '', '', '', ''], // Singapore Airlines Airbus A350-900
-      'rw-2': ['', '', '', '', '', '', '', '', '', '']  // Qatar Airways Boeing 777-200LR
+      'va-1': ['', '', '', '', '', '', '', '', '', ''],
+      'va-2': ['', '', '', '', '', '', '', '', '', ''],
+      'va-3': ['', '', '', '', '', '', '', '', '', ''],
+      'va-4': ['', '', '', '', '', '', '', '', '', ''],
+      'va-5': ['', '', '', '', '', '', '', '', '', ''],
+      'va-6': ['', '', '', '', '', '', '', '', '', ''],
+      'va-7': ['', '', '', '', '', '', '', '', '', ''],
+      'va-8': ['', '', '', '', '', '', '', '', '', ''],
+      'rw-1': ['', '', '', '', '', '', '', '', '', ''],
+      'rw-2': ['', '', '', '', '', '', '', '', '', '']
     };
 
     const ROUTE_PHOTO_CACHE_KEY = 'if_route_airline_photos_v1';
@@ -3838,7 +3767,6 @@
         dSub.textContent = 'All weight, crosswind, and runway margin limits satisfied.';
       }
 
-      // Sync Landing Weight default & recalculate Landing OPT + TOD
       const ldgInput = document.getElementById('ldg-wt-num');
       if (ldgInput) {
         const estLdg = Math.min(ac.mlwKg, Math.max(oewKg, Math.round(towKg - fuelKg * 0.72)));
