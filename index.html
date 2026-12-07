@@ -15,7 +15,7 @@
   <link rel="manifest" href="/IF-Flight-Deck/manifest.json" />
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/IF-Flight-Deck/sw.js').catch(() => {});
+      navigator.serviceWorker.register(new URL('sw.js', window.location.href).href).catch(() => {});
     }
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -222,6 +222,15 @@
 
     <!-- TAB 2: Onboard Performance Tool (OPT / Takeoff, Landing, TOD, Charts & Holding) -->
     <main id="tab-perf" class="hidden flex-1 px-4 pt-3 pb-28 space-y-4">
+      <section class="rounded-xl p-3 border border-amber-400/50 bg-amber-500/10" role="note" aria-label="Simulator estimate warning">
+        <div class="flex items-start gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0 font-bold">!</span>
+          <div>
+            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">SIMULATOR ESTIMATES — NOT VALIDATED</h2>
+            <p class="text-[11px] leading-relaxed text-slate-200 mt-1">All performance, speed, runway-distance, thrust, trim, descent and fuel outputs in this tool are simplified estimates. They are not manufacturer or airline performance calculations and must not be used for real-world flight operations. Verify procedures and speeds using the aircraft's official documentation and your simulator's behaviour.</p>
+          </div>
+        </div>
+      </section>
       <section class="cockpit-panel rounded-2xl p-3.5">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
@@ -452,16 +461,16 @@
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-emerald-400"></span>
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">3. OPT Takeoff Calculation</h2>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">3. Takeoff Model Estimate</h2>
           </div>
           <span class="font-mono text-[10px] text-slate-400">EFB CALC v3.4</span>
         </div>
 
         <div id="dispatch-banner" class="rounded-xl p-3 mb-3 bg-emerald-500/15 border border-emerald-400/40 flex items-center gap-2.5">
-          <div id="dispatch-icon" class="w-7 h-7 rounded-lg bg-emerald-500/25 flex items-center justify-center text-emerald-300 shrink-0 font-bold text-sm">✓</div>
+          <div id="dispatch-icon" class="w-7 h-7 rounded-lg bg-sky-500/25 flex items-center justify-center text-sky-300 shrink-0 font-bold text-sm">i</div>
           <div>
-            <h3 id="dispatch-status-title" class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">DISPATCH APPROVED</h3>
-            <p id="dispatch-status-sub" class="text-[11px] text-slate-200 mt-0.5">All weight, crosswind, and runway margin limits satisfied.</p>
+            <h3 id="dispatch-status-title" class="text-xs font-extrabold uppercase tracking-wider text-sky-300">SIMULATOR ESTIMATE • NOT VALIDATED</h3>
+            <p id="dispatch-status-sub" class="text-[11px] text-slate-200 mt-0.5">Simplified model output only. No dispatch approval or operational suitability is implied.</p>
           </div>
         </div>
 
@@ -482,15 +491,15 @@
 
         <div class="grid grid-cols-3 gap-2 mb-3">
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[9px] uppercase text-slate-400">Thrust / FLEX</span>
+            <span class="block text-[9px] uppercase text-slate-400">Thrust Model</span>
             <span id="out-flex" class="font-mono text-xs font-bold text-amber-400 mt-0.5 block">FLEX +46°C</span>
           </div>
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[9px] uppercase text-slate-400">Stab Trim</span>
+            <span class="block text-[9px] uppercase text-slate-400">Trim Model</span>
             <span id="out-trim" class="font-mono text-xs font-bold text-sky-300 mt-0.5 block">UP 4.8</span>
           </div>
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[9px] uppercase text-slate-400">Clean / Vref</span>
+            <span class="block text-[9px] uppercase text-slate-400">Clean / Vref Est.</span>
             <span id="out-clean" class="font-mono text-xs font-bold text-white mt-0.5 block">215 / 145 kt</span>
           </div>
         </div>
@@ -513,16 +522,16 @@
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
           </svg>
-          <span>COPY PILOT DISPATCH BRIEFING</span>
+          <span>COPY SIMULATOR ESTIMATE BRIEFING</span>
         </button>
       </section>
 
-      <!-- 4. Landing OPT Performance (Vref, Autobrake & Stopping Distance) -->
+      <!-- 4. Landing OPT Performance (Vref, Autobrake & Stopping Dist Est.ance) -->
       <section class="cockpit-panel rounded-2xl p-3.5 border-amber-400/30">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-amber-400"></span>
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">4. Landing OPT & Stopping Dist</h2>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">4. Landing Model Estimate</h2>
           </div>
           <span class="font-mono text-[10px] text-slate-400">APPROACH CALC</span>
         </div>
@@ -552,15 +561,15 @@
 
         <div class="grid grid-cols-3 gap-2 text-center">
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-sky-400/30">
-            <span class="block text-[9px] uppercase text-slate-400">Approach Vref</span>
+            <span class="block text-[9px] uppercase text-slate-400">Approach Vref Est.</span>
             <span id="out-ldg-vref" class="font-mono text-sm font-extrabold text-sky-300 mt-0.5 block">141 kt</span>
           </div>
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-amber-400/30">
-            <span class="block text-[9px] uppercase text-slate-400">Vapp (+5 Wind)</span>
+            <span class="block text-[9px] uppercase text-slate-400">Vapp Estimate</span>
             <span id="out-ldg-vapp" class="font-mono text-sm font-extrabold text-amber-300 mt-0.5 block">146 kt</span>
           </div>
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-emerald-400/30">
-            <span class="block text-[9px] uppercase text-slate-400">Stopping Dist</span>
+            <span class="block text-[9px] uppercase text-slate-400">Stopping Dist Est.</span>
             <span id="out-ldg-dist" class="font-mono text-sm font-extrabold text-emerald-300 mt-0.5 block">5,840 ft</span>
           </div>
         </div>
@@ -571,9 +580,9 @@
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-purple-400"></span>
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">5. Top of Descent (TOD) Calc</h2>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">5. Top of Descent (TOD) Estimate</h2>
           </div>
-          <span class="font-mono text-[10px] text-slate-400">3° GLIDE PATH</span>
+          <span class="font-mono text-[10px] text-slate-400">3° PATH ESTIMATE</span>
         </div>
 
         <div class="grid grid-cols-3 gap-2 mb-3">
@@ -614,7 +623,7 @@
             <span class="w-1.5 h-4 rounded-full bg-sky-400"></span>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">6. Fuel Endurance & Holding Entry</h2>
           </div>
-          <span class="font-mono text-[10px] text-slate-400">IN-FLIGHT EFB</span>
+          <span class="font-mono text-[10px] text-slate-400">SIMULATOR HELPER</span>
         </div>
 
         <!-- Fuel Endurance Row -->
@@ -638,7 +647,8 @@
 
         <!-- Holding Pattern Entry Row -->
         <div class="bg-[#070d19] p-3 rounded-xl border border-[#1e2d42]">
-          <span class="block text-[9px] font-bold uppercase tracking-wider text-amber-400 mb-2">ATC Holding Pattern Entry Helper</span>
+          <span class="block text-[9px] font-bold uppercase tracking-wider text-amber-400 mb-1">ATC Holding Pattern Entry Helper</span>
+          <p class="text-[10px] leading-relaxed text-slate-400 mb-2">*Simplified sector-based suggestion only. Confirm the published chart, holding direction and current ATC clearance.</p>
           <div class="grid grid-cols-3 gap-2 mb-2.5">
             <div>
               <label class="block text-[9px] text-slate-400 uppercase mb-1">Acft HDG (°)</label>
@@ -658,7 +668,7 @@
           </div>
           <div class="flex items-center justify-between bg-[#0e1624] px-3 py-2 rounded-lg border border-sky-400/35">
             <div>
-              <span class="block text-[9px] text-slate-400 uppercase">Recommended Entry</span>
+              <span class="block text-[9px] text-slate-400 uppercase">Suggested Entry*</span>
               <span id="out-hold-entry" class="font-mono text-xs font-extrabold text-sky-300">TEARDROP (OFFSET) ENTRY</span>
             </div>
             <span id="out-hold-outb" class="font-mono text-[10px] font-bold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded border border-amber-400/30">OUTB 270°</span>
@@ -697,6 +707,7 @@
 
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42] space-y-2">
             <span class="block text-[9px] font-bold uppercase tracking-wider text-sky-400">Quick Route Fuel & Time Estimator</span>
+            <p class="text-[10px] leading-relaxed text-slate-400">Indicative simulator estimate only; not an operational fuel plan. Use a current SimBrief OFP or other approved planning source for your simulator flight.</p>
             <div class="grid grid-cols-3 gap-1.5">
               <input id="qfuel-dep" type="text" maxlength="4" value="VABB" oninput="calcQuickRouteFuel()" placeholder="ORIG" class="bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs uppercase text-sky-300 text-center font-bold" />
               <input id="qfuel-arr" type="text" maxlength="4" value="EGLL" oninput="calcQuickRouteFuel()" placeholder="DEST" class="bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs uppercase text-emerald-300 text-center font-bold" />
@@ -2334,12 +2345,12 @@
 
     // Instant Zero-Delay Preloaded Custom Sound Effects
     const CUSTOM_SOUNDS = {
-      tap: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/soundshelfstudio-ui-click-deep-512211.mp3',
-      slide: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3',
-      switch_on: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/virtual_vibes-single-mouse-click-sound-hd-379373.mp3',
-      switch_off: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/justsomesounds-click-sound-432501.mp3',
-      chime: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3',
-      dispatch: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/freesound_community-082499_thermal-receipt-print-amp-cut-48054.mp3'
+      tap: 'soundshelfstudio-ui-click-deep-512211.mp3',
+      slide: 'dragon-studio-light-switch-382712.mp3',
+      switch_on: 'virtual_vibes-single-mouse-click-sound-hd-379373.mp3',
+      switch_off: 'justsomesounds-click-sound-432501.mp3',
+      chime: 'dragon-studio-light-switch-382712.mp3',
+      dispatch: 'freesound_community-082499_thermal-receipt-print-amp-cut-48054.mp3'
     };
 
     const PRELOADED_AUDIO = {};
@@ -3121,7 +3132,7 @@
                 <span class="font-mono text-xs font-bold text-white mt-0.5 block">${ac.runway.landing}</span>
               </div>
               <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
-                <span class="block text-[10px] text-slate-400 uppercase">Approach Vref</span>
+                <span class="block text-[10px] text-slate-400 uppercase">Approach Vref Est.</span>
                 <span class="font-mono text-xs font-bold text-sky-400 mt-0.5 block">${ac.runway.vref}</span>
               </div>
               <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
@@ -3800,10 +3811,10 @@
       const excessMarginRatio = Math.max(0, Math.min(1, marginFt / rwyLenFt));
       const flexTemp = Math.min(64, Math.max(oat + 4, Math.round(oat + 12 + excessMarginRatio * 28)));
       const useToga = surface !== 'DRY' || rwyUsedPct > 84 || headwind < -8 || ac.category === 'Military' || ac.id === 'c172';
-      document.getElementById('out-flex').textContent = useToga ? 'TOGA (100%)' : `FLEX +${flexTemp}°C`;
+      document.getElementById('out-flex').textContent = useToga ? 'TOGA MODEL' : `FLEX EST. +${flexTemp}°C`;
 
       const trimUnits = (2.8 + weightRatio * 2.6).toFixed(1);
-      document.getElementById('out-trim').textContent = `UP ${trimUnits}`;
+      document.getElementById('out-trim').textContent = `EST. UP ${trimUnits}`;
 
       document.getElementById('out-todr-text').textContent = `${formatNum(todrFt)} / ${formatNum(rwyLenFt)} ft`;
       document.getElementById('out-pct-rwy').textContent = `${rwyUsedPct}% RWY`;
@@ -3837,39 +3848,44 @@
         dIcon.className = 'w-7 h-7 rounded-lg bg-rose-500/25 flex items-center justify-center text-rose-300 shrink-0 font-bold text-sm';
         dIcon.textContent = '✕';
         dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-rose-300';
-        dTitle.textContent = 'NO-GO — MTOW EXCEEDED';
-        dSub.textContent = `Reduce fuel or payload by at least ${formatNum(towKg - ac.mtowKg)} kg before departure.`;
+        dTitle.textContent = 'MODEL FLAG • WEIGHT';
+        dSub.textContent = `Entered takeoff weight is ${formatNum(towKg - ac.mtowKg)} kg above the stored MTOW value.`;
       } else if (marginFt < 0) {
         banner.className = 'rounded-xl p-3 mb-3 bg-rose-500/15 border border-rose-400/45 flex items-center gap-2.5';
         dIcon.className = 'w-7 h-7 rounded-lg bg-rose-500/25 flex items-center justify-center text-rose-300 shrink-0 font-bold text-sm';
         dIcon.textContent = '✕';
         dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-rose-300';
-        dTitle.textContent = 'NO-GO — RUNWAY TOO SHORT';
-        dSub.textContent = `Required TODR exceeds available runway by ${formatNum(Math.abs(marginFt))} ft. Select longer runway or reduce weight.`;
+        dTitle.textContent = 'MODEL FLAG • RUNWAY';
+        dSub.textContent = `Estimated takeoff run exceeds the entered runway length by ${formatNum(Math.abs(marginFt))} ft.`;
       } else if (crosswind > maxXwind || tailwindKt > 15) {
         banner.className = 'rounded-xl p-3 mb-3 bg-rose-500/15 border border-rose-400/45 flex items-center gap-2.5';
         dIcon.className = 'w-7 h-7 rounded-lg bg-rose-500/25 flex items-center justify-center text-rose-300 shrink-0 font-bold text-sm';
         dIcon.textContent = '!';
         dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-rose-300';
-        dTitle.textContent = 'NO-GO — WIND LIMIT EXCEEDED';
+        dTitle.textContent = 'MODEL FLAG • WIND';
         dSub.textContent = crosswind > maxXwind
-          ? `Crosswind (${crosswind} kt) exceeds ${ac.icao} demonstrated limit (${maxXwind} kt). Select reciprocal/cross runway.`
-          : `Tailwind (${tailwindKt} kt) exceeds 15 kt takeoff limit. Switch to opposite runway direction.`;
+          ? `Calculated crosswind (${crosswind} kt) is above the stored reference value (${maxXwind} kt) for ${ac.icao}.`
+          : `Calculated tailwind (${tailwindKt} kt) is above the tool's 15 kt reference threshold.`;
       } else if (rwyUsedPct > 85 || crosswind > maxXwind * 0.8 || tailwindKt > 8 || surface !== 'DRY') {
         banner.className = 'rounded-xl p-3 mb-3 bg-amber-500/15 border border-amber-400/45 flex items-center gap-2.5';
         dIcon.className = 'w-7 h-7 rounded-lg bg-amber-500/25 flex items-center justify-center text-amber-300 shrink-0 font-bold text-sm';
         dIcon.textContent = '!';
         dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-amber-300';
-        dTitle.textContent = 'DISPATCH WITH CAUTION';
-        dSub.textContent = `${surface !== 'DRY' ? surface + ' runway active. ' : ''}${rwyUsedPct > 85 ? 'High runway utilization (' + rwyUsedPct + '%). ' : ''}Use TOGA thrust and verify V1/VR callouts.`;
+        dTitle.textContent = 'MODEL FLAG • CAUTION';
+        dSub.textContent = `${surface !== 'DRY' ? surface + ' surface selected. ' : ''}${rwyUsedPct > 85 ? 'Estimated runway utilization is ' + rwyUsedPct + '%. ' : ''}${crosswind > maxXwind * 0.8 ? 'Crosswind is near the stored reference value. ' : ''}${tailwindKt > 8 ? 'Tailwind is above the tool caution threshold.' : ''}`;
       } else {
-        banner.className = 'rounded-xl p-3 mb-3 bg-emerald-500/15 border border-emerald-400/40 flex items-center gap-2.5';
-        dIcon.className = 'w-7 h-7 rounded-lg bg-emerald-500/25 flex items-center justify-center text-emerald-300 shrink-0 font-bold text-sm';
-        dIcon.textContent = '✓';
-        dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-emerald-300';
-        dTitle.textContent = 'DISPATCH APPROVED';
-        dSub.textContent = 'All weight, crosswind, and runway margin limits satisfied.';
+        banner.className = 'rounded-xl p-3 mb-3 bg-sky-500/10 border border-sky-400/35 flex items-center gap-2.5';
+        dIcon.className = 'w-7 h-7 rounded-lg bg-sky-500/20 flex items-center justify-center text-sky-300 shrink-0 font-bold text-sm';
+        dIcon.textContent = 'i';
+        dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-sky-300';
+        dTitle.textContent = 'MODEL CHECK';
+        dSub.textContent = 'No configured model threshold was triggered. This is not a dispatch approval.';
       }
+
+      // Keep the result available, but never present heuristic thresholds as dispatch authority.
+      const modelNote = dSub.textContent;
+      dTitle.textContent = 'SIMULATOR ESTIMATE • NOT VALIDATED';
+      dSub.textContent = `${modelNote} These outputs are simplified heuristics, not validated aircraft performance data.`;
 
       const ldgInput = document.getElementById('ldg-wt-num');
       if (ldgInput) {
@@ -4095,14 +4111,16 @@
       const metar = document.getElementById('metar-raw-text').textContent.trim();
 
       const text = [
-        `=== IF FLIGHT DECK // TAKEOFF OPT BRIEFING ===`,
+        `=== IF FLIGHT DECK // SIMULATOR ESTIMATE — NOT VALIDATED ===`,
+        `WARNING: Heuristic simulator estimates only; not manufacturer/airline performance data. Not for real-world flight operations.`,
         `AIRCRAFT: ${ac.name} (${ac.icao})`,
-        `DEPARTURE: ${icao} RWY ${rwy} | STATUS: ${status}`,
+        `DEPARTURE: ${icao} RWY ${rwy} | MODEL INDICATION: ${status}`,
         `TOW: ${tow}`,
         `FLAPS: ${flaps} | THRUST: ${flex} | TRIM: ${trim}`,
         `V-SPEEDS: V1 ${v1} / VR ${vr} / V2 ${v2}`,
         `TODR / TORA: ${todr}`,
-        `METAR: ${metar}`
+        `METAR: ${metar}`,
+        `DISCLAIMER: Independently verify all speeds, distances, limits and procedures.`
       ].join('\n');
 
       const ta = document.createElement('textarea');
@@ -4111,9 +4129,9 @@
       ta.select();
       try {
         document.execCommand('copy');
-        showComingSoon('Briefing Copied!', `${ac.icao} takeoff V-speeds (${v1} / ${vr} / ${v2}) aur OPT summary clipboard par copy ho gaya hai.`);
+        showComingSoon('Estimate Briefing Copied', `${ac.icao} simulator estimate summary copied. It includes a not-validated disclaimer.`);
       } catch (e) {
-        showComingSoon('Copy Ready', 'Takeoff performance summary generated.');
+        showComingSoon('Estimate Briefing Ready', 'Simulator estimate summary generated with a not-validated disclaimer.');
       }
       document.body.removeChild(ta);
     }
@@ -5313,7 +5331,7 @@
           {
             title: '3. Before Takeoff',
             items: [
-              { id: 'bo12', sys: 'FLT CTL', label: 'Flaps (5 / 10 / 15) & Stab Trim', state: 'GREEN BAND' },
+              { id: 'bo12', sys: 'FLT CTL', label: 'Flaps (5 / 10 / 15) & Trim Model', state: 'GREEN BAND' },
               { id: 'bo13', sys: 'BRAKE', label: 'Autobrake Selector', state: 'RTO' },
               { id: 'bo14', sys: 'AIR', label: 'Engine Gens ON, Packs AUTO, APU', state: 'OFF' },
               { id: 'bo15', sys: 'LT', label: 'Landing Lights & Strobe Lights', state: 'ON' },
@@ -5323,7 +5341,7 @@
           {
             title: '4. Approach & Landing',
             items: [
-              { id: 'bo17', sys: 'MCP', label: 'Altimeters QNH & Approach Vref', state: 'SET' },
+              { id: 'bo17', sys: 'MCP', label: 'Altimeters QNH & Approach Vref Est.', state: 'SET' },
               { id: 'bo18', sys: 'GEAR', label: 'Landing Gear & Speedbrake', state: 'DOWN / ARMED' },
               { id: 'bo19', sys: 'BRAKE', label: 'Autobrake (2 / 3) & Flaps 30', state: 'SET' },
               { id: 'bo20', sys: 'REV', label: 'Reverse Thrust & Manual Braking', state: '60 KTS STOW' }
