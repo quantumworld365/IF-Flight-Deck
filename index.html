@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- IF Flight Deck chart viewer build: 2026-12-07.4 | Charts: Diagram + Approaches + SID/STAR for all 25 airports -->
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
@@ -15,7 +16,7 @@
   <link rel="manifest" href="/IF-Flight-Deck/manifest.json" />
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register(new URL('sw.js', window.location.href).href).catch(() => {});
+      navigator.serviceWorker.register('/IF-Flight-Deck/sw.js').catch(() => {});
     }
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -91,6 +92,16 @@
       to { opacity: 1; }
     }
     .animate-fade-in { animation: fadeIn 0.18s ease-out forwards; }
+    #osm-airport-svg .osm-runway { fill: none; stroke: #64748b; stroke-width: 24; stroke-linecap: round; stroke-linejoin: round; }
+    #osm-airport-svg .osm-runway + .osm-label { fill: #f8fafc; }
+    #osm-airport-svg .osm-taxiway { fill: none; stroke: #eab308; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+    #osm-airport-svg .osm-apron { fill: #475569; fill-opacity: .42; stroke: #94a3b8; stroke-width: 2; }
+    #osm-airport-svg .osm-terminal { fill: #0ea5e9; fill-opacity: .28; stroke: #38bdf8; stroke-width: 2; }
+    #osm-airport-svg .osm-hangar { fill: #64748b; fill-opacity: .3; stroke: #94a3b8; stroke-width: 1.5; }
+    #osm-airport-svg .osm-other { fill: none; stroke: #94a3b8; stroke-width: 2; }
+    #osm-airport-svg .osm-label { fill: #fbbf24; font: 700 17px 'JetBrains Mono', monospace; paint-order: stroke; stroke: #070d19; stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
+    #osm-airport-svg .osm-north { fill: #38bdf8; font: 800 22px 'JetBrains Mono', monospace; }
+    #osm-airport-svg .osm-attribution { fill: #94a3b8; font: 12px 'Inter', sans-serif; }
   </style>
 </head>
 <body class="min-h-screen flex justify-center bg-[#040811] selection:bg-sky-500/30 selection:text-sky-200">
@@ -222,15 +233,6 @@
 
     <!-- TAB 2: Onboard Performance Tool (OPT / Takeoff, Landing, TOD, Charts & Holding) -->
     <main id="tab-perf" class="hidden flex-1 px-4 pt-3 pb-28 space-y-4">
-      <section class="rounded-xl p-3 border border-amber-400/50 bg-amber-500/10" role="note" aria-label="Simulator estimate warning">
-        <div class="flex items-start gap-2.5">
-          <span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0 font-bold">!</span>
-          <div>
-            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">SIMULATOR ESTIMATES — NOT VALIDATED</h2>
-            <p class="text-[11px] leading-relaxed text-slate-200 mt-1">All performance, speed, runway-distance, thrust, trim, descent and fuel outputs in this tool are simplified estimates. They are not manufacturer or airline performance calculations and must not be used for real-world flight operations. Verify procedures and speeds using the aircraft's official documentation and your simulator's behaviour.</p>
-          </div>
-        </div>
-      </section>
       <section class="cockpit-panel rounded-2xl p-3.5">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
@@ -461,16 +463,16 @@
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-emerald-400"></span>
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">3. Takeoff Model Estimate</h2>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">3. OPT Takeoff Calculation</h2>
           </div>
           <span class="font-mono text-[10px] text-slate-400">EFB CALC v3.4</span>
         </div>
 
         <div id="dispatch-banner" class="rounded-xl p-3 mb-3 bg-emerald-500/15 border border-emerald-400/40 flex items-center gap-2.5">
-          <div id="dispatch-icon" class="w-7 h-7 rounded-lg bg-sky-500/25 flex items-center justify-center text-sky-300 shrink-0 font-bold text-sm">i</div>
+          <div id="dispatch-icon" class="w-7 h-7 rounded-lg bg-emerald-500/25 flex items-center justify-center text-emerald-300 shrink-0 font-bold text-sm">✓</div>
           <div>
-            <h3 id="dispatch-status-title" class="text-xs font-extrabold uppercase tracking-wider text-sky-300">SIMULATOR ESTIMATE • NOT VALIDATED</h3>
-            <p id="dispatch-status-sub" class="text-[11px] text-slate-200 mt-0.5">Simplified model output only. No dispatch approval or operational suitability is implied.</p>
+            <h3 id="dispatch-status-title" class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">DISPATCH APPROVED</h3>
+            <p id="dispatch-status-sub" class="text-[11px] text-slate-200 mt-0.5">All weight, crosswind, and runway margin limits satisfied.</p>
           </div>
         </div>
 
@@ -491,15 +493,15 @@
 
         <div class="grid grid-cols-3 gap-2 mb-3">
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[9px] uppercase text-slate-400">Thrust Model</span>
+            <span class="block text-[9px] uppercase text-slate-400">Thrust / FLEX</span>
             <span id="out-flex" class="font-mono text-xs font-bold text-amber-400 mt-0.5 block">FLEX +46°C</span>
           </div>
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[9px] uppercase text-slate-400">Trim Model</span>
+            <span class="block text-[9px] uppercase text-slate-400">Stab Trim</span>
             <span id="out-trim" class="font-mono text-xs font-bold text-sky-300 mt-0.5 block">UP 4.8</span>
           </div>
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[9px] uppercase text-slate-400">Clean / Vref Est.</span>
+            <span class="block text-[9px] uppercase text-slate-400">Clean / Vref</span>
             <span id="out-clean" class="font-mono text-xs font-bold text-white mt-0.5 block">215 / 145 kt</span>
           </div>
         </div>
@@ -522,16 +524,16 @@
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
           </svg>
-          <span>COPY SIMULATOR ESTIMATE BRIEFING</span>
+          <span>COPY PILOT DISPATCH BRIEFING</span>
         </button>
       </section>
 
-      <!-- 4. Landing OPT Performance (Vref, Autobrake & Stopping Dist Est.ance) -->
+      <!-- 4. Landing OPT Performance (Vref, Autobrake & Stopping Distance) -->
       <section class="cockpit-panel rounded-2xl p-3.5 border-amber-400/30">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-amber-400"></span>
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">4. Landing Model Estimate</h2>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">4. Landing OPT & Stopping Dist</h2>
           </div>
           <span class="font-mono text-[10px] text-slate-400">APPROACH CALC</span>
         </div>
@@ -561,15 +563,15 @@
 
         <div class="grid grid-cols-3 gap-2 text-center">
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-sky-400/30">
-            <span class="block text-[9px] uppercase text-slate-400">Approach Vref Est.</span>
+            <span class="block text-[9px] uppercase text-slate-400">Approach Vref</span>
             <span id="out-ldg-vref" class="font-mono text-sm font-extrabold text-sky-300 mt-0.5 block">141 kt</span>
           </div>
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-amber-400/30">
-            <span class="block text-[9px] uppercase text-slate-400">Vapp Estimate</span>
+            <span class="block text-[9px] uppercase text-slate-400">Vapp (+5 Wind)</span>
             <span id="out-ldg-vapp" class="font-mono text-sm font-extrabold text-amber-300 mt-0.5 block">146 kt</span>
           </div>
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-emerald-400/30">
-            <span class="block text-[9px] uppercase text-slate-400">Stopping Dist Est.</span>
+            <span class="block text-[9px] uppercase text-slate-400">Stopping Dist</span>
             <span id="out-ldg-dist" class="font-mono text-sm font-extrabold text-emerald-300 mt-0.5 block">5,840 ft</span>
           </div>
         </div>
@@ -580,9 +582,9 @@
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-purple-400"></span>
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">5. Top of Descent (TOD) Estimate</h2>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">5. Top of Descent (TOD) Calc</h2>
           </div>
-          <span class="font-mono text-[10px] text-slate-400">3° PATH ESTIMATE</span>
+          <span class="font-mono text-[10px] text-slate-400">3° GLIDE PATH</span>
         </div>
 
         <div class="grid grid-cols-3 gap-2 mb-3">
@@ -623,7 +625,7 @@
             <span class="w-1.5 h-4 rounded-full bg-sky-400"></span>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">6. Fuel Endurance & Holding Entry</h2>
           </div>
-          <span class="font-mono text-[10px] text-slate-400">SIMULATOR HELPER</span>
+          <span class="font-mono text-[10px] text-slate-400">IN-FLIGHT EFB</span>
         </div>
 
         <!-- Fuel Endurance Row -->
@@ -647,8 +649,7 @@
 
         <!-- Holding Pattern Entry Row -->
         <div class="bg-[#070d19] p-3 rounded-xl border border-[#1e2d42]">
-          <span class="block text-[9px] font-bold uppercase tracking-wider text-amber-400 mb-1">ATC Holding Pattern Entry Helper</span>
-          <p class="text-[10px] leading-relaxed text-slate-400 mb-2">*Simplified sector-based suggestion only. Confirm the published chart, holding direction and current ATC clearance.</p>
+          <span class="block text-[9px] font-bold uppercase tracking-wider text-amber-400 mb-2">ATC Holding Pattern Entry Helper</span>
           <div class="grid grid-cols-3 gap-2 mb-2.5">
             <div>
               <label class="block text-[9px] text-slate-400 uppercase mb-1">Acft HDG (°)</label>
@@ -668,7 +669,7 @@
           </div>
           <div class="flex items-center justify-between bg-[#0e1624] px-3 py-2 rounded-lg border border-sky-400/35">
             <div>
-              <span class="block text-[9px] text-slate-400 uppercase">Suggested Entry*</span>
+              <span class="block text-[9px] text-slate-400 uppercase">Recommended Entry</span>
               <span id="out-hold-entry" class="font-mono text-xs font-extrabold text-sky-300">TEARDROP (OFFSET) ENTRY</span>
             </div>
             <span id="out-hold-outb" class="font-mono text-[10px] font-bold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded border border-amber-400/30">OUTB 270°</span>
@@ -707,7 +708,6 @@
 
           <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42] space-y-2">
             <span class="block text-[9px] font-bold uppercase tracking-wider text-sky-400">Quick Route Fuel & Time Estimator</span>
-            <p class="text-[10px] leading-relaxed text-slate-400">Indicative simulator estimate only; not an operational fuel plan. Use a current SimBrief OFP or other approved planning source for your simulator flight.</p>
             <div class="grid grid-cols-3 gap-1.5">
               <input id="qfuel-dep" type="text" maxlength="4" value="VABB" oninput="calcQuickRouteFuel()" placeholder="ORIG" class="bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs uppercase text-sky-300 text-center font-bold" />
               <input id="qfuel-arr" type="text" maxlength="4" value="EGLL" oninput="calcQuickRouteFuel()" placeholder="DEST" class="bg-[#0e1624] border border-[#1e2d42] rounded-lg px-2 py-1.5 font-mono text-xs uppercase text-emerald-300 text-center font-bold" />
@@ -958,7 +958,7 @@
         <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220]">
           <div>
             <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-[9px] font-extrabold text-amber-300">JEPPESEN CHART 10-9</span>
+              <span id="chart-modal-source-badge" class="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 font-mono text-[9px] font-extrabold text-sky-300">CHART SOURCES</span>
               <span id="chart-modal-coords" class="font-mono text-[9px] text-slate-400">19°05.3'N 072°52.1'E</span>
             </div>
             <h3 id="chart-modal-title" class="text-sm font-extrabold text-white mt-0.5">VABB — Mumbai Chhatrapati Shivaji</h3>
@@ -2146,186 +2146,1085 @@
       return `${String(num).padStart(2, '0')}${side}`;
     }
 
-    function openAirportChartsModal(icao) {
-      const cleanIcao = (icao || 'VABB').toUpperCase();
-      const ap = AIRPORTS_DB.find(a => a.icao === cleanIcao) || AIRPORTS_DB[0];
-      document.getElementById('chart-modal-title').textContent = `${ap.icao} — ${ap.name}`;
-      const coordsEl = document.getElementById('chart-modal-coords');
-      if (coordsEl) coordsEl.textContent = `${ap.coords || "19°05.3'N 072°52.1'E"} • VAR ${ap.magVar || '0°'}`;
+    let airportChartRequestToken = 0;
 
-      // Build Realistic Jeppesen-Style Aerodrome Taxiway, Apron, ILS Feathers & Runway Markings Diagram
-      const primaryPairs = ap.runways.filter((_, idx) => idx % 2 === 0);
-      const chartSvgContent = primaryPairs.map((r, i) => {
-        const recipId = getReciprocalRunwayId(r.id);
-        const yOff = primaryPairs.length === 1 ? 105 : 88 + i * 34;
-        const twyY = yOff + 18;
-        const rotDeg = r.hdg - 90;
-        const hasIls = r.ils && !r.ils.includes('NO ILS') && !r.ils.includes('VISUAL');
 
-        return `
-          <g transform="rotate(${rotDeg} 170 110)">
-            <!-- Parallel Taxiway Network (TWY A / B) & Connectors -->
-            <line x1="62" y1="${twyY}" x2="278" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="3.2" stroke-linecap="round" />
-            <line x1="68" y1="${yOff + 5}" x2="68" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="2.6" />
-            <line x1="125" y1="${yOff + 5}" x2="125" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="2.6" />
-            <line x1="215" y1="${yOff + 5}" x2="215" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="2.6" />
-            <line x1="272" y1="${yOff + 5}" x2="272" y2="${twyY}" stroke="#eab308" stroke-opacity="0.45" stroke-width="2.6" />
+    // Simulator-reference procedures (not official AIP charts).
+    // Frequencies & categories taken from app runway data + typical published values.
+    // Use only as IF training aid — always verify with current AIP / Navigraph.
+    const PROCEDURES_DB = {
+      VABB: {
+        approaches: [
+          { rwy: '27', type: 'ILS Z', freq: '110.30', cat: 'CAT I', gs: '3.00°', da: '239 ft', vis: '550 m', course: '272°', missed: 'Climb straight ahead to 3000 ft, then left turn to BBB VOR holding' },
+          { rwy: '09', type: 'ILS Z', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '221 ft', vis: '550 m', course: '092°', missed: 'Climb straight ahead to 3000 ft, then right turn to BBB holding' },
+          { rwy: '14', type: 'ILS Y', freq: '111.70', cat: 'CAT I', gs: '3.00°', da: '236 ft', vis: '550 m', course: '141°', missed: 'Climb on runway track to 2500, then to BBB' },
+          { rwy: '32', type: 'LOC/DME', freq: '108.90', cat: 'LOC', gs: '—', da: '440 ft', vis: '1200 m', course: '321°', missed: 'Climb straight to 2500 then proceed to BBB' }
+        ],
+        sids: [
+          { name: 'ANOLI 1A', rwy: '27', route: 'RW27 → ANOLI → P574', notes: 'Westbound / Middle East departures' },
+          { name: 'EXOLU 1A', rwy: '27', route: 'RW27 → EXOLU → G450', notes: 'Gulf / Europe departures' },
+          { name: 'BBB 2B', rwy: '09', route: 'RW09 → BBB → DCT', notes: 'Eastbound / domestic' }
+        ],
+        stars: [
+          { name: 'BBB 1A', rwy: '27', route: 'BBB → RABAP → ILS27', notes: 'Primary arrival from west' },
+          { name: 'SUKOB 1A', rwy: '27', route: 'SUKOB → ANOLI → ILS27', notes: 'From north / east' }
+        ]
+      },
+      VIDP: {
+        approaches: [
+          { rwy: '28', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50 ft', vis: '75 m', course: '281°', missed: 'Climb to 3000, left turn to DPNholding' },
+          { rwy: '10', type: 'ILS Z', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '945 ft', vis: '550 m', course: '101°', missed: 'Climb straight to 3000 then to DPN' },
+          { rwy: '29L', type: 'ILS Y', freq: '110.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50 ft', vis: '75 m', course: '292°', missed: 'Climb to 3000, proceed as directed' },
+          { rwy: '11R', type: 'ILS Y', freq: '111.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50 ft', vis: '75 m', course: '112°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'DPN 1A', rwy: '28', route: 'RW28 → DPN → G452', notes: 'West / Middle East' },
+          { name: 'SAMAR 1A', rwy: '28', route: 'RW28 → SAMAR → L750', notes: 'Europe / Gulf' },
+          { name: 'KKJ 2A', rwy: '10', route: 'RW10 → KKJ → A791', notes: 'Eastbound / SE Asia' }
+        ],
+        stars: [
+          { name: 'DPN 1A', rwy: '28', route: 'DPN → IAF → ILS28', notes: 'Primary from west' },
+          { name: 'KKJ 1A', rwy: '28', route: 'KKJ → DPN → ILS28', notes: 'From east' }
+        ]
+      },
+      VOBL: {
+        approaches: [
+          { rwy: '09', type: 'ILS Z', freq: '110.10', cat: 'CAT I', gs: '3.00°', da: '3040 ft', vis: '550 m', course: '090°', missed: 'Climb to 5000 then to BIA VOR' },
+          { rwy: '27', type: 'ILS Z', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '3040 ft', vis: '550 m', course: '270°', missed: 'Climb to 5000 then hold BIA' }
+        ],
+        sids: [
+          { name: 'BIA 1A', rwy: '09', route: 'RW09 → BIA → DCT', notes: 'Standard departure' },
+          { name: 'GOPAS 1A', rwy: '27', route: 'RW27 → GOPAS → W15', notes: 'West / north departures' }
+        ],
+        stars: [
+          { name: 'BIA 1A', rwy: '09', route: 'BIA → IAF → ILS09', notes: 'Primary arrival' }
+        ]
+      },
+      OMDB: {
+        approaches: [
+          { rwy: '12L', type: 'ILS Z', freq: '110.70', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '122°', missed: 'Climb to 3000, right turn to ITROX' },
+          { rwy: '30R', type: 'ILS Z', freq: '111.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '302°', missed: 'Climb to 3000 then to ITROX' },
+          { rwy: '12R', type: 'ILS Y', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '162 ft', vis: '550 m', course: '122°', missed: 'Climb straight to 3000' },
+          { rwy: '30L', type: 'ILS Y', freq: '108.70', cat: 'CAT I', gs: '3.00°', da: '162 ft', vis: '550 m', course: '302°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'ANVIX 1A', rwy: '30R', route: 'RW30R → ANVIX → N571', notes: 'West / Europe' },
+          { name: 'DAVUS 1A', rwy: '12L', route: 'RW12L → DAVUS → P574', notes: 'East / India / SE Asia' },
+          { name: 'ITROX 2A', rwy: '30L', route: 'RW30L → ITROX → DCT', notes: 'Standard westbound' }
+        ],
+        stars: [
+          { name: 'ITROX 1A', rwy: '12L', route: 'ITROX → DESPA → ILS12L', notes: 'Primary from west' },
+          { name: 'LOVEM 1A', rwy: '30R', route: 'LOVEM → IAF → ILS30R', notes: 'From east / north' }
+        ]
+      },
+      OTHH: {
+        approaches: [
+          { rwy: '16L', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '164°', missed: 'Climb to 3000, left to BAH' },
+          { rwy: '34R', type: 'ILS Z', freq: '109.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '344°', missed: 'Climb to 3000 then BAH' }
+        ],
+        sids: [
+          { name: 'BAH 1A', rwy: '16L', route: 'RW16L → BAH → N563', notes: 'Standard departure' },
+          { name: 'TONBA 1A', rwy: '34R', route: 'RW34R → TONBA → P574', notes: 'Eastbound' }
+        ],
+        stars: [
+          { name: 'BAH 1A', rwy: '16L', route: 'BAH → IAF → ILS16L', notes: 'Primary arrival' }
+        ]
+      },
+      EGLL: {
+        approaches: [
+          { rwy: '27L', type: 'ILS Z', freq: '109.50', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '272°', missed: 'Climb to 3000, left to OCK' },
+          { rwy: '27R', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '272°', missed: 'Climb to 3000 then OCK' },
+          { rwy: '09L', type: 'ILS Z', freq: '109.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '092°', missed: 'Climb to 3000, right to BIG' },
+          { rwy: '09R', type: 'ILS Z', freq: '111.50', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '092°', missed: 'Climb to 3000 then BIG' }
+        ],
+        sids: [
+          { name: 'BUZAD 1A', rwy: '27L', route: 'RW27L → BUZAD → CPT', notes: 'West / North Atlantic' },
+          { name: 'DET 2A', rwy: '09R', route: 'RW09R → DET → DVR', notes: 'East / Continent' },
+          { name: 'MID 1A', rwy: '27R', route: 'RW27R → MID → SAM', notes: 'South / Channel' }
+        ],
+        stars: [
+          { name: 'BIG 1A', rwy: '27L', route: 'BIG → OCK → ILS27L', notes: 'From east / continent' },
+          { name: 'OCK 1A', rwy: '09L', route: 'OCK → IAF → ILS09L', notes: 'From west' }
+        ]
+      },
+      LFPG: {
+        approaches: [
+          { rwy: '26L', type: 'ILS Z', freq: '110.10', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '265°', missed: 'Climb to 3000, left to CGN' },
+          { rwy: '08R', type: 'ILS Z', freq: '109.35', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '085°', missed: 'Climb to 3000 then CGN' },
+          { rwy: '27L', type: 'ILS Y', freq: '111.55', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '268°', missed: 'Climb to 3000' },
+          { rwy: '09R', type: 'ILS Y', freq: '108.70', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '088°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'AGOPA 1A', rwy: '26L', route: 'RW26L → AGOPA → UN873', notes: 'South / Mediterranean' },
+          { name: 'LANVI 1A', rwy: '08R', route: 'RW08R → LANVI → UN857', notes: 'East / Germany' }
+        ],
+        stars: [
+          { name: 'MOPAR 1A', rwy: '26L', route: 'MOPAR → IAF → ILS26L', notes: 'Primary from west' }
+        ]
+      },
+      EDDF: {
+        approaches: [
+          { rwy: '25C', type: 'ILS Z', freq: '111.55', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '249°', missed: 'Climb to 4000, left to FFM' },
+          { rwy: '07C', type: 'ILS Z', freq: '110.55', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '069°', missed: 'Climb to 4000 then FFM' },
+          { rwy: '25L', type: 'ILS Y', freq: '111.15', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '249°', missed: 'Climb to 4000' },
+          { rwy: '07R', type: 'ILS Y', freq: '110.95', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '069°', missed: 'Climb to 4000' }
+        ],
+        sids: [
+          { name: 'TOBAK 1A', rwy: '25C', route: 'RW25C → TOBAK → UN852', notes: 'West / UK' },
+          { name: 'SOBRA 1A', rwy: '07C', route: 'RW07C → SOBRA → UL603', notes: 'East / Russia' }
+        ],
+        stars: [
+          { name: 'FFM 1A', rwy: '25C', route: 'FFM → IAF → ILS25C', notes: 'Primary arrival' }
+        ]
+      },
+      KJFK: {
+        approaches: [
+          { rwy: '31L', type: 'ILS Z', freq: '111.35', cat: 'CAT I', gs: '3.00°', da: '213 ft', vis: '1/2 SM', course: '314°', missed: 'Climb to 2000, left to CRI' },
+          { rwy: '13R', type: 'ILS Z', freq: '111.50', cat: 'CAT I', gs: '3.00°', da: '213 ft', vis: '1/2 SM', course: '134°', missed: 'Climb to 2000 then CRI' },
+          { rwy: '22R', type: 'ILS Z', freq: '109.50', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '224°', missed: 'Climb to 2000, right to JFK' },
+          { rwy: '04L', type: 'ILS Z', freq: '110.90', cat: 'CAT I', gs: '3.00°', da: '213 ft', vis: '1/2 SM', course: '044°', missed: 'Climb to 2000 then JFK' }
+        ],
+        sids: [
+          { name: 'DEEZZ 5', rwy: '31L', route: 'RW31L → DEEZZ → MERIT', notes: 'North / Boston' },
+          { name: 'SKORR 4', rwy: '22R', route: 'RW22R → SKORR → WAVEY', notes: 'South / Atlantic' },
+          { name: 'GREKI 5', rwy: '13R', route: 'RW13R → GREKI → RBV', notes: 'West / domestic' }
+        ],
+        stars: [
+          { name: 'CAMRN 4', rwy: '31L', route: 'CAMRN → ROBER → ILS31L', notes: 'From south / Atlantic' },
+          { name: 'LENDY 7', rwy: '22R', route: 'LENDY → IAF → ILS22R', notes: 'From west' }
+        ]
+      },
+      KLAX: {
+        approaches: [
+          { rwy: '25R', type: 'ILS Z', freq: '111.10', cat: 'CAT I', gs: '3.00°', da: '326 ft', vis: '1/2 SM', course: '251°', missed: 'Climb to 3000, left to LAX' },
+          { rwy: '07L', type: 'ILS Z', freq: '111.10', cat: 'CAT I', gs: '3.00°', da: '326 ft', vis: '1/2 SM', course: '071°', missed: 'Climb to 3000 then LAX' },
+          { rwy: '24L', type: 'ILS Y', freq: '111.70', cat: 'CAT I', gs: '3.00°', da: '328 ft', vis: '1/2 SM', course: '251°', missed: 'Climb to 3000' },
+          { rwy: '06R', type: 'ILS Y', freq: '111.70', cat: 'CAT I', gs: '3.00°', da: '328 ft', vis: '1/2 SM', course: '071°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'VTU 7', rwy: '25R', route: 'RW25R → VTU → RZS', notes: 'West / Pacific' },
+          { name: 'LAXX 1', rwy: '07L', route: 'RW07L → LAXX → PMD', notes: 'East / domestic' }
+        ],
+        stars: [
+          { name: 'ANJLL 3', rwy: '25R', route: 'ANJLL → SADDE → ILS25R', notes: 'From east' },
+          { name: 'RIIVR 3', rwy: '25R', route: 'RIIVR → IAF → ILS25R', notes: 'From north' }
+        ]
+      },
+      KSFO: {
+        approaches: [
+          { rwy: '28L', type: 'ILS Z', freq: '109.55', cat: 'CAT IIIB', gs: '2.85°', da: 'DH 50', vis: '600 RVR', course: '284°', missed: 'Climb to 3000, left to SFO' },
+          { rwy: '28R', type: 'ILS Z', freq: '111.70', cat: 'CAT I', gs: '2.85°', da: '213 ft', vis: '1/2 SM', course: '284°', missed: 'Climb to 3000 then SFO' },
+          { rwy: '19L', type: 'ILS Y', freq: '108.90', cat: 'CAT I', gs: '3.00°', da: '213 ft', vis: '1/2 SM', course: '194°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'OFFSH 2', rwy: '28L', route: 'RW28L → OFFSH → PORTE', notes: 'Oceanic westbound' },
+          { name: 'SSTIK 3', rwy: '01L', route: 'RW01L → SSTIK → LOSTN', notes: 'South / LAX' }
+        ],
+        stars: [
+          { name: 'DYAMD 3', rwy: '28L', route: 'DYAMD → DUMBA → ILS28L', notes: 'From east / domestic' }
+        ]
+      },
+      CYYZ: {
+        approaches: [
+          { rwy: '05', type: 'ILS Z', freq: '109.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '057°', missed: 'Climb to 3000, right to YYZ' },
+          { rwy: '23', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '237°', missed: 'Climb to 3000 then YYZ' },
+          { rwy: '06L', type: 'ILS Y', freq: '109.90', cat: 'CAT I', gs: '3.00°', da: '569 ft', vis: '1/2 SM', course: '057°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'KEPTA 2', rwy: '23', route: 'RW23 → KEPTA → RAGID', notes: 'East / Atlantic' },
+          { name: 'AVROS 2', rwy: '05', route: 'RW05 → AVROS → YWT', notes: 'West / domestic' }
+        ],
+        stars: [
+          { name: 'IMMED 2', rwy: '05', route: 'IMMED → IAF → ILS05', notes: 'Primary arrival' }
+        ]
+      },
+      WSSS: {
+        approaches: [
+          { rwy: '02L', type: 'ILS Z', freq: '110.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '023°', missed: 'Climb to 3000, left to SJ' },
+          { rwy: '20R', type: 'ILS Z', freq: '109.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '203°', missed: 'Climb to 3000 then SJ' },
+          { rwy: '02C', type: 'ILS Y', freq: '111.30', cat: 'CAT I', gs: '3.00°', da: '72 ft', vis: '550 m', course: '023°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'AKOMA 1A', rwy: '02L', route: 'RW02L → AKOMA → M754', notes: 'North / Malaysia / India' },
+          { name: 'PASPU 1A', rwy: '20R', route: 'RW20R → PASPU → G580', notes: 'South / Indonesia / Australia' }
+        ],
+        stars: [
+          { name: 'SAMKO 1A', rwy: '02L', route: 'SAMKO → IAF → ILS02L', notes: 'Primary from north' }
+        ]
+      },
+      VHHH: {
+        approaches: [
+          { rwy: '07L', type: 'ILS Z', freq: '109.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '073°', missed: 'Climb to 3000, left to CH' },
+          { rwy: '25R', type: 'ILS Z', freq: '111.10', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '253°', missed: 'Climb to 3000 then CH' },
+          { rwy: '07R', type: 'ILS Y', freq: '110.30', cat: 'CAT I', gs: '3.00°', da: '125 ft', vis: '550 m', course: '073°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'OCEAN 2A', rwy: '07L', route: 'RW07L → OCEAN → DOTMI', notes: 'East / Pacific' },
+          { name: 'LAKES 1A', rwy: '25R', route: 'RW25R → LAKES → SIERA', notes: 'West / China' }
+        ],
+        stars: [
+          { name: 'SIERA 1A', rwy: '07L', route: 'SIERA → IAF → ILS07L', notes: 'Primary from west' }
+        ]
+      },
+      ZGGG: {
+        approaches: [
+          { rwy: '01', type: 'ILS Z', freq: '110.30', cat: 'CAT I', gs: '3.00°', da: '180 ft', vis: '550 m', course: '010°', missed: 'Climb to 3000 then GZH' },
+          { rwy: '19', type: 'ILS Z', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '180 ft', vis: '550 m', course: '190°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'GZH 1A', rwy: '01', route: 'RW01 → GZH → DCT', notes: 'Standard' }
+        ],
+        stars: [
+          { name: 'GZH 1A', rwy: '01', route: 'GZH → IAF → ILS01', notes: 'Primary' }
+        ]
+      },
+      ZGSZ: {
+        approaches: [
+          { rwy: '15', type: 'ILS Z', freq: '110.70', cat: 'CAT I', gs: '3.00°', da: '160 ft', vis: '550 m', course: '152°', missed: 'Climb to 3000' },
+          { rwy: '33', type: 'ILS Z', freq: '109.90', cat: 'CAT I', gs: '3.00°', da: '160 ft', vis: '550 m', course: '332°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'SZX 1A', rwy: '15', route: 'RW15 → SZX → DCT', notes: 'Standard' }
+        ],
+        stars: [
+          { name: 'SZX 1A', rwy: '15', route: 'SZX → IAF → ILS15', notes: 'Primary' }
+        ]
+      },
+      RCTP: {
+        approaches: [
+          { rwy: '05L', type: 'ILS Z', freq: '110.30', cat: 'CAT I', gs: '3.00°', da: '200 ft', vis: '550 m', course: '054°', missed: 'Climb to 3000 then TPE' },
+          { rwy: '23R', type: 'ILS Z', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '200 ft', vis: '550 m', course: '234°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'TPE 1A', rwy: '05L', route: 'RW05L → TPE → A1', notes: 'North / Japan / Korea' }
+        ],
+        stars: [
+          { name: 'TPE 1A', rwy: '05L', route: 'TPE → IAF → ILS05L', notes: 'Primary' }
+        ]
+      },
+      RPLL: {
+        approaches: [
+          { rwy: '06', type: 'ILS Z', freq: '109.90', cat: 'CAT I', gs: '3.00°', da: '150 ft', vis: '550 m', course: '062°', missed: 'Climb to 3000 then MNL' },
+          { rwy: '24', type: 'ILS Z', freq: '110.50', cat: 'CAT I', gs: '3.00°', da: '150 ft', vis: '550 m', course: '242°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'MNL 1A', rwy: '06', route: 'RW06 → MNL → A461', notes: 'Standard' }
+        ],
+        stars: [
+          { name: 'MNL 1A', rwy: '06', route: 'MNL → IAF → ILS06', notes: 'Primary' }
+        ]
+      },
+      VTBS: {
+        approaches: [
+          { rwy: '01L', type: 'ILS Z', freq: '110.30', cat: 'CAT I', gs: '3.00°', da: '50 ft', vis: '550 m', course: '014°', missed: 'Climb to 3000 then BKK' },
+          { rwy: '19R', type: 'ILS Z', freq: '109.70', cat: 'CAT I', gs: '3.00°', da: '50 ft', vis: '550 m', course: '194°', missed: 'Climb to 3000' },
+          { rwy: '01R', type: 'ILS Y', freq: '111.10', cat: 'CAT I', gs: '3.00°', da: '50 ft', vis: '550 m', course: '014°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'BKK 1A', rwy: '01L', route: 'RW01L → BKK → A464', notes: 'North / China / Korea' },
+          { name: 'PASUK 1A', rwy: '19R', route: 'RW19R → PASUK → G458', notes: 'South / Singapore / Indonesia' }
+        ],
+        stars: [
+          { name: 'BKK 1A', rwy: '01L', route: 'BKK → IAF → ILS01L', notes: 'Primary' }
+        ]
+      },
+      VTSP: {
+        approaches: [
+          { rwy: '09', type: 'ILS Z', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '80 ft', vis: '550 m', course: '087°', missed: 'Climb to 3000 then PUT' },
+          { rwy: '27', type: 'ILS Z', freq: '110.10', cat: 'CAT I', gs: '3.00°', da: '80 ft', vis: '550 m', course: '267°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'PUT 1A', rwy: '09', route: 'RW09 → PUT → DCT', notes: 'Standard' }
+        ],
+        stars: [
+          { name: 'PUT 1A', rwy: '09', route: 'PUT → IAF → ILS09', notes: 'Primary' }
+        ]
+      },
+      RJTT: {
+        approaches: [
+          { rwy: '34L', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '338°', missed: 'Climb to 3000, left to HND' },
+          { rwy: '16R', type: 'ILS Z', freq: '109.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '158°', missed: 'Climb to 3000 then HND' },
+          { rwy: '22', type: 'ILS Y', freq: '111.30', cat: 'CAT I', gs: '3.00°', da: '50 ft', vis: '550 m', course: '224°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'HND 1A', rwy: '34L', route: 'RW34L → HND → Y56', notes: 'North / domestic' },
+          { name: 'OLCOT 1A', rwy: '16R', route: 'RW16R → OLCOT → A597', notes: 'South / Pacific' }
+        ],
+        stars: [
+          { name: 'HND 1A', rwy: '34L', route: 'HND → IAF → ILS34L', notes: 'Primary' }
+        ]
+      },
+      RJAA: {
+        approaches: [
+          { rwy: '34L', type: 'ILS Z', freq: '110.70', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '342°', missed: 'Climb to 3000 then NRT' },
+          { rwy: '16R', type: 'ILS Z', freq: '109.50', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '162°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'NRT 1A', rwy: '34L', route: 'RW34L → NRT → A1', notes: 'Standard' }
+        ],
+        stars: [
+          { name: 'NRT 1A', rwy: '34L', route: 'NRT → IAF → ILS34L', notes: 'Primary' }
+        ]
+      },
+      RKSI: {
+        approaches: [
+          { rwy: '33L', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '333°', missed: 'Climb to 3000 then SEL' },
+          { rwy: '15R', type: 'ILS Z', freq: '109.10', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '153°', missed: 'Climb to 3000' },
+          { rwy: '34R', type: 'ILS Y', freq: '108.50', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '333°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'SEL 1A', rwy: '33L', route: 'RW33L → SEL → A593', notes: 'West / China' },
+          { name: 'KALEK 1A', rwy: '15R', route: 'RW15R → KALEK → G585', notes: 'East / Japan / Pacific' }
+        ],
+        stars: [
+          { name: 'SEL 1A', rwy: '33L', route: 'SEL → IAF → ILS33L', notes: 'Primary' }
+        ]
+      },
+      YSSY: {
+        approaches: [
+          { rwy: '16R', type: 'ILS Z', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '221 ft', vis: '550 m', course: '168°', missed: 'Climb to 3000, left to SY' },
+          { rwy: '34L', type: 'ILS Z', freq: '110.10', cat: 'CAT I', gs: '3.00°', da: '221 ft', vis: '550 m', course: '348°', missed: 'Climb to 3000 then SY' },
+          { rwy: '16L', type: 'ILS Y', freq: '110.90', cat: 'CAT I', gs: '3.00°', da: '212 ft', vis: '550 m', course: '168°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'SY 1A', rwy: '16R', route: 'RW16R → SY → A576', notes: 'South / Melbourne' },
+          { name: 'TESAT 1A', rwy: '34L', route: 'RW34L → TESAT → B450', notes: 'North / Brisbane / Asia' }
+        ],
+        stars: [
+          { name: 'SY 1A', rwy: '16R', route: 'SY → IAF → ILS16R', notes: 'Primary' }
+        ]
+      },
+      NZAA: {
+        approaches: [
+          { rwy: '23L', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '232°', missed: 'Climb to 3000 then AA' },
+          { rwy: '05R', type: 'ILS Z', freq: '109.90', cat: 'CAT I', gs: '3.00°', da: '173 ft', vis: '550 m', course: '052°', missed: 'Climb to 3000' }
+        ],
+        sids: [
+          { name: 'AA 1A', rwy: '23L', route: 'RW23L → AA → A346', notes: 'Standard' }
+        ],
+        stars: [
+          { name: 'AA 1A', rwy: '23L', route: 'AA → IAF → ILS23L', notes: 'Primary' }
+        ]
+      }
+    };
 
-            <!-- Taxiway Designator Badges -->
-            <g transform="translate(102, ${twyY + 9}) rotate(${-rotDeg})">
-              <rect x="-7" y="-5" width="14" height="10" rx="2" fill="#0b1220" stroke="#eab308" stroke-width="0.8" />
-              <text x="0" y="2.5" text-anchor="middle" fill="#facc15" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="800">${i === 0 ? 'A' : 'B'}</text>
-            </g>
-            <g transform="translate(238, ${twyY + 9}) rotate(${-rotDeg})">
-              <rect x="-7" y="-5" width="14" height="10" rx="2" fill="#0b1220" stroke="#eab308" stroke-width="0.8" />
-              <text x="0" y="2.5" text-anchor="middle" fill="#facc15" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="800">${i === 0 ? 'E' : 'M'}</text>
-            </g>
+    function getAirportChartSource(icao) {
+      const prefix = String(icao || '').slice(0, 2).toUpperCase();
+      const sources = {
+        VI: { name: 'India AAI eAIP', url: 'https://aim-india.aai.aero.in/' },
+        VA: { name: 'India AAI eAIP', url: 'https://aim-india.aai.aero.in/' },
+        VO: { name: 'India AAI eAIP', url: 'https://aim-india.aai.aero.in/' },
+        OM: { name: 'UAE GCAA Aeronautical Information', url: 'https://www.gcaa.gov.ae/en/Pages/AIP.aspx' },
+        OT: { name: 'Qatar Aeronautical Information', url: 'https://www.aim.gov.qa/' },
+        EG: { name: 'UK NATS Aeronautical Information', url: 'https://www.nats.aero/airspace/users/' },
+        LF: { name: 'France SIA Aeronautical Information', url: 'https://www.sia.aviation-civile.gouv.fr/' },
+        ED: { name: 'Germany DFS AIP Portal', url: 'https://aip.dfs.de/' },
+        KJ: { name: 'FAA Digital Terminal Procedures', url: 'https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dtpp/' },
+        KL: { name: 'FAA Digital Terminal Procedures', url: 'https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dtpp/' },
+        KS: { name: 'FAA Digital Terminal Procedures', url: 'https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dtpp/' },
+        CY: { name: 'NAV CANADA Aeronautical Information', url: 'https://www.navcanada.ca/en/aeronautical-information.aspx' },
+        WS: { name: 'Singapore CAAS AIM', url: 'https://aim-sg.caas.gov.sg/' },
+        ZG: { name: 'China eAIP (CAAC AIS)', url: 'https://www.eaipchina.cn/e-AIP' },
+        VH: { name: 'Hong Kong CAD AIS', url: 'https://www.ais.gov.hk/' },
+        RC: { name: 'Taiwan CAA AIS', url: 'https://ais.caa.gov.tw/' },
+        RP: { name: 'Philippines CAAP', url: 'https://caap.gov.ph/' },
+        VT: { name: 'Thailand CAAT AIP', url: 'https://aip.caat.or.th/' },
+        RJ: { name: 'Japan AIS', url: 'https://aisjapan.mlit.go.jp/' },
+        RK: { name: 'Republic of Korea AIM', url: 'https://aim.koca.go.kr/' },
+        YS: { name: 'Australia Airservices AIP', url: 'https://www.airservicesaustralia.com/aip/aip.asp' },
+        NZ: { name: 'New Zealand AIP', url: 'https://www.aip.net.nz/' }
+      };
+      if (icao === 'CUSTOM') return null;
+      return sources[prefix] || null;
+    }
 
-            <!-- ILS Approach Localizer Feathers (Green Cones) -->
-            ${hasIls ? `
-              <polygon points="56,${yOff + 5} 14,${yOff - 3} 14,${yOff + 13}" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.45" stroke-width="0.7" />
-              <polygon points="284,${yOff + 5} 326,${yOff - 3} 326,${yOff + 13}" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.45" stroke-width="0.7" />
-            ` : ''}
+    // Verified in-app official chart package. AAI AIP Supplement 53/2026,
+    // effective 16 Apr 2026, replaces the listed VIDP aerodrome-related charts.
+    const OFFICIAL_AIRPORT_CHARTS = {
+      VIDP: {
+        title: 'Delhi IGI — AAI AIP Supplement 53/2026',
+        effective: '16 APR 2026',
+        updated: '12 FEB 2026',
+        pdf: 'https://aim-india.aai.aero/sites/default/files/aip_supplements/AIPS_2026_53.pdf',
+        charts: [
+          { page: 4, label: 'Aerodrome chart', note: 'Runways, taxiways, aprons and airport facilities' },
+          { page: 5, label: 'Hot spot chart', note: 'Hot spots, runway cautions and ground movement information' },
+          { page: 6, label: 'Taxiway compatibility', note: 'Taxiway and aircraft compatibility information' }
+        ]
+      }
+    };
 
-            <!-- Asphalt Runway Strip with Shoulders -->
-            <rect x="56" y="${yOff - 1}" width="228" height="12" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="1" />
-            <!-- Runway Threshold Piano Keys -->
-            <line x1="61" y1="${yOff + 1.5}" x2="61" y2="${yOff + 8.5}" stroke="#f8fafc" stroke-width="2.2" stroke-dasharray="1.3 1" />
-            <line x1="279" y1="${yOff + 1.5}" x2="279" y2="${yOff + 8.5}" stroke="#f8fafc" stroke-width="2.2" stroke-dasharray="1.3 1" />
-            <!-- Touchdown Aiming Point Bars -->
-            <rect x="74" y="${yOff + 1.5}" width="7" height="1.8" fill="#f8fafc" fill-opacity="0.85" />
-            <rect x="74" y="${yOff + 6.7}" width="7" height="1.8" fill="#f8fafc" fill-opacity="0.85" />
-            <rect x="259" y="${yOff + 1.5}" width="7" height="1.8" fill="#f8fafc" fill-opacity="0.85" />
-            <rect x="259" y="${yOff + 6.7}" width="7" height="1.8" fill="#f8fafc" fill-opacity="0.85" />
-            <!-- Centerline Dashes -->
-            <line x1="86" y1="${yOff + 5}" x2="254" y2="${yOff + 5}" stroke="#f8fafc" stroke-opacity="0.75" stroke-dasharray="7 5" stroke-width="1.1" />
+    function setOfficialAirportChartPage(page, button) {
+      const frame = document.getElementById('official-airport-chart-frame');
+      const info = document.getElementById('official-airport-chart-info');
+      const config = OFFICIAL_AIRPORT_CHARTS.VIDP;
+      if (!frame || !config) return;
+      const chart = config.charts.find(item => item.page === Number(page));
+      if (!chart) return;
+      frame.src = `${config.pdf}#page=${chart.page}&zoom=page-width`;
+      if (info) info.textContent = `${chart.label} — ${chart.note}`;
+      document.querySelectorAll('[data-official-chart-page]').forEach(btn => {
+        btn.classList.toggle('bg-sky-400/20', Number(btn.dataset.officialChartPage) === chart.page);
+        btn.classList.toggle('border-sky-300/60', Number(btn.dataset.officialChartPage) === chart.page);
+        btn.classList.toggle('text-sky-100', Number(btn.dataset.officialChartPage) === chart.page);
+      });
+    }
 
-            <!-- Upright Readable Runway Threshold Labels -->
-            <g transform="translate(38, ${yOff + 5}) rotate(${-rotDeg})">
-              <rect x="-13" y="-7" width="26" height="14" rx="3" fill="#070d19" stroke="#38bdf8" stroke-width="1" />
-              <text x="0" y="3" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="7.5" font-weight="800">${r.id}</text>
-            </g>
-            ${recipId ? `
-              <g transform="translate(302, ${yOff + 5}) rotate(${-rotDeg})">
-                <rect x="-13" y="-7" width="26" height="14" rx="3" fill="#070d19" stroke="#fbbf24" stroke-width="1" />
-                <text x="0" y="3" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="7.5" font-weight="800">${recipId}</text>
-              </g>
-            ` : ''}
-          </g>
-        `;
+    function buildOfficialAirportChartViewer(icao) {
+      const config = OFFICIAL_AIRPORT_CHARTS[icao];
+      if (!config) return '';
+      const first = config.charts[0];
+      return `
+        <section class="rounded-xl border border-sky-400/40 bg-[#0b1728] p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">Official chart — in-app viewer</span>
+            <span class="text-[8px] font-mono text-slate-500">BUILD 07 DEC 2026</span>
+            <span class="text-[9px] font-mono text-emerald-300">AAI AIP</span>
+          </div>
+          <p class="text-xs text-white font-bold">${escapeChartText(config.title)}</p>
+          <p class="text-[9px] text-slate-400">Effective ${escapeChartText(config.effective)} • Chart updated ${escapeChartText(config.updated)} • Source: Airports Authority of India</p>
+          <div class="flex flex-wrap gap-1.5">
+            ${config.charts.map((chart, index) => `<button type="button" data-official-chart-page="${chart.page}" onclick="setOfficialAirportChartPage(${chart.page}, this)" class="px-2.5 py-2 rounded-lg border ${index === 0 ? 'bg-sky-400/20 border-sky-300/60 text-sky-100' : 'bg-[#101d30] border-[#2a3b52] text-slate-300'} text-[10px] font-bold">${escapeChartText(chart.label)}</button>`).join('')}
+          </div>
+          <p id="official-airport-chart-info" class="text-[9px] text-slate-400">${escapeChartText(first.label)} — ${escapeChartText(first.note)}</p>
+          <div class="w-full h-[58vh] min-h-[360px] max-h-[620px] overflow-hidden rounded-lg border border-[#314761] bg-white">
+            <iframe id="official-airport-chart-frame" title="${escapeChartText(icao)} official AIP chart" src="${config.pdf}#page=${first.page}&zoom=page-width" class="w-full h-full border-0" loading="eager" referrerpolicy="no-referrer"></iframe>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[9px] text-slate-500">If the embedded PDF does not render in your browser, use the direct AAI PDF.</span>
+            <a href="${config.pdf}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-2 rounded-lg bg-sky-400/15 border border-sky-300/35 text-sky-200 text-[10px] font-bold">Open PDF ↗</a>
+          </div>
+          <p class="text-[9px] leading-relaxed text-amber-200/80">For simulator familiarisation only. Check the latest AIP amendments and NOTAMs before any real-world operational use. This viewer displays the official source document; it does not certify current operational validity.</p>
+        </section>`;
+    }
+
+    function airportCoordsToDecimal(coordText) {
+      const m = String(coordText || '').match(/(\d{1,3})°\s*(\d+(?:\.\d+)?)['′]?\s*([NS])\s+(\d{1,3})°\s*(\d+(?:\.\d+)?)['′]?\s*([EW])/i);
+      if (!m) return null;
+      let lat = Number(m[1]) + Number(m[2]) / 60;
+      let lon = Number(m[4]) + Number(m[5]) / 60;
+      if (m[3].toUpperCase() === 'S') lat *= -1;
+      if (m[6].toUpperCase() === 'W') lon *= -1;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+      return { lat, lon };
+    }
+
+    function escapeChartText(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function parseOverpassResponse(rawText, contentType) {
+      const text = String(rawText || '').trim();
+      if (!text) throw new Error('Open map service returned an empty response.');
+      if (text.startsWith('{') || text.startsWith('[') || /json/i.test(contentType || '')) {
+        let data;
+        try { data = JSON.parse(text); }
+        catch (_) { throw new Error('Open map service returned invalid JSON instead of map data.'); }
+        if (data.remark) throw new Error(`Open map service: ${String(data.remark).slice(0, 220)}`);
+        return (data.elements || []).filter(el =>
+          el.type === 'way' && Array.isArray(el.geometry) && el.geometry.length >= 2 &&
+          el.tags && el.tags.aeroway
+        );
+      }
+      if (text.startsWith('<?xml') || text.startsWith('<osm') || /xml/i.test(contentType || '')) {
+        const xml = new DOMParser().parseFromString(text, 'application/xml');
+        if (xml.querySelector('parsererror')) {
+          const remark = text.match(/<remark[^>]*>([\s\S]*?)<\/remark>/i);
+          throw new Error(remark ? `Open map service: ${remark[1].replace(/<[^>]+>/g, '').slice(0, 220)}` : 'Open map service returned an XML error response, not airport geometry.');
+        }
+        const ways = [...xml.querySelectorAll('osm > way')].map(way => {
+          const tags = {};
+          way.querySelectorAll(':scope > tag').forEach(tag => { tags[tag.getAttribute('k')] = tag.getAttribute('v'); });
+          const geometry = [...way.querySelectorAll(':scope > nd[lat][lon]')].map(nd => ({ lat: Number(nd.getAttribute('lat')), lon: Number(nd.getAttribute('lon')) }));
+          return { type: 'way', tags, geometry };
+        }).filter(way => way.tags.aeroway && way.geometry.length >= 2);
+        return ways;
+      }
+      const preview = text.replace(/\s+/g, ' ').slice(0, 150);
+      throw new Error(`Unexpected response from map service: ${preview}`);
+    }
+
+    async function fetchOpenAirportGeometry(ap) {
+      const point = airportCoordsToDecimal(ap.coords);
+      if (!point || ap.icao === 'CUSTOM') throw new Error('This airport has no georeferenced coordinates in the app database.');
+      const lat = point.lat.toFixed(6);
+      const lon = point.lon.toFixed(6);
+      const query = `[out:json][timeout:25];way(around:6500,${lat},${lon})["aeroway"~"^(runway|taxiway|apron|terminal|hangar|holding_position|parking_position)$"];out tags geom;`;
+      const endpoints = [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter'
+      ];
+      let lastError = null;
+      for (const endpoint of endpoints) {
+        for (const method of ['POST', 'GET']) {
+          try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 30000);
+            let response;
+            try {
+              response = method === 'POST'
+                ? await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'application/json, application/xml;q=0.9, text/plain;q=0.8' },
+                    body: 'data=' + encodeURIComponent(query),
+                    signal: controller.signal,
+                    cache: 'no-store'
+                  })
+                : await fetch(endpoint + '?data=' + encodeURIComponent(query), {
+                    headers: { 'Accept': 'application/json, application/xml;q=0.9, text/plain;q=0.8' },
+                    signal: controller.signal,
+                    cache: 'no-store'
+                  });
+            } finally { clearTimeout(timeoutId); }
+            if (!response.ok) throw new Error(`Map service HTTP ${response.status} (${method}).`);
+            const rawText = await response.text();
+            const ways = parseOverpassResponse(rawText, response.headers.get('content-type'));
+            if (!ways.length) throw new Error('No mapped runway, taxiway or apron geometry was found near this airport.');
+            return ways;
+          } catch (err) {
+            lastError = err && err.name === 'AbortError' ? new Error('Map service timed out. Please retry.') : err;
+          }
+        }
+      }
+      throw lastError || new Error('Airport geometry could not be loaded.');
+    }
+
+    function buildOpenAirportSvg(ways) {
+      const all = [];
+      ways.forEach(way => (way.geometry || []).forEach(pt => {
+        if (Number.isFinite(pt.lat) && Number.isFinite(pt.lon)) all.push(pt);
+      }));
+      if (all.length < 2) throw new Error('The open map dataset did not contain usable geometry.');
+      const meanLat = all.reduce((sum, pt) => sum + pt.lat, 0) / all.length;
+      const cosLat = Math.max(0.15, Math.cos(meanLat * Math.PI / 180));
+      const projected = all.map(pt => ({ x: pt.lon * cosLat, y: -pt.lat }));
+      const minX = Math.min(...projected.map(pt => pt.x));
+      const maxX = Math.max(...projected.map(pt => pt.x));
+      const minY = Math.min(...projected.map(pt => pt.y));
+      const maxY = Math.max(...projected.map(pt => pt.y));
+      const spanX = Math.max(0.00001, maxX - minX);
+      const spanY = Math.max(0.00001, maxY - minY);
+      const scale = Math.min(880 / spanX, 580 / spanY);
+      const offsetX = (1000 - spanX * scale) / 2;
+      const offsetY = (700 - spanY * scale) / 2;
+      const toXY = pt => ({
+        x: offsetX + (pt.lon * cosLat - minX) * scale,
+        y: offsetY + (-pt.lat - minY) * scale
+      });
+
+      const shapes = ways.map(way => {
+        const pts = way.geometry.map(toXY);
+        const d = pts.map((pt, i) => `${i ? 'L' : 'M'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+        const kind = way.tags.aeroway;
+        const closed = ['apron', 'terminal', 'hangar'].includes(kind) && pts.length > 2;
+        const path = d + (closed ? ' Z' : '');
+        const ref = way.tags.ref || way.tags.name || '';
+        const mid = pts[Math.floor(pts.length / 2)];
+        let cls = 'osm-other';
+        if (kind === 'runway') cls = 'osm-runway';
+        else if (kind === 'taxiway') cls = 'osm-taxiway';
+        else if (kind === 'apron') cls = 'osm-apron';
+        else if (kind === 'terminal') cls = 'osm-terminal';
+        else if (kind === 'hangar') cls = 'osm-hangar';
+        const label = ref ? `<text class="osm-label" x="${mid.x.toFixed(1)}" y="${(mid.y - 5).toFixed(1)}">${escapeChartText(ref)}</text>` : '';
+        return `<path class="${cls}" d="${path}" />${label}`;
       }).join('');
 
-      document.getElementById('airport-charts-body').innerHTML = `
-        <!-- Top Jeppesen Frequency & Transition Strip -->
-        <div class="grid grid-cols-4 gap-1.5 text-center">
-          <div class="bg-[#0b1220] p-2 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[8px] uppercase text-slate-400 font-bold">ATIS</span>
-            <span class="font-mono text-[11px] font-extrabold text-sky-300 mt-0.5 block">${ap.atis}</span>
-          </div>
-          <div class="bg-[#0b1220] p-2 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[8px] uppercase text-slate-400 font-bold">GROUND</span>
-            <span class="font-mono text-[11px] font-extrabold text-amber-300 mt-0.5 block">${ap.ground || '121.90'}</span>
-          </div>
-          <div class="bg-[#0b1220] p-2 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[8px] uppercase text-slate-400 font-bold">TOWER</span>
-            <span class="font-mono text-[11px] font-extrabold text-emerald-300 mt-0.5 block">${ap.tower}</span>
-          </div>
-          <div class="bg-[#0b1220] p-2 rounded-xl border border-[#1e2d42]">
-            <span class="block text-[8px] uppercase text-slate-400 font-bold">APP / DEP</span>
-            <span class="font-mono text-[11px] font-extrabold text-purple-300 mt-0.5 block">${ap.approach || '124.20'}</span>
-          </div>
-        </div>
+      return `<svg id="osm-airport-svg" viewBox="0 0 1000 700" role="img" aria-label="Unofficial airport geometry from OpenStreetMap">
+        <defs><pattern id="osm-chart-grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#23334a" stroke-width="1" opacity=".55"/></pattern></defs>
+        <rect width="1000" height="700" fill="#070d19"/><rect width="1000" height="700" fill="url(#osm-chart-grid)"/>
+        ${shapes}
+        <text x="28" y="34" class="osm-north">N ↑</text>
+        <text x="28" y="674" class="osm-attribution">© OpenStreetMap contributors</text>
+      </svg>`;
+    }
 
-        <!-- Secondary Airport Metadata Bar -->
-        <div class="flex items-center justify-between bg-[#0b1220] px-3 py-1.5 rounded-xl border border-[#1e2d42] font-mono text-[10px]">
-          <span class="text-slate-400">ELEV: <strong class="text-white">${formatNum(ap.elevFt)} ft</strong></span>
-          <span class="text-slate-400">TRANS: <strong class="text-amber-300">${ap.transAlt || '5,000 ft / FL150'}</strong></span>
-          <span class="text-emerald-400 font-bold">AIRAC 2612</span>
-        </div>
+    function attachAirportChartGestures() {
+      const viewport = document.getElementById('osm-chart-viewport');
+      const svg = document.getElementById('osm-airport-svg');
+      if (!viewport || !svg) return;
+      let scale = 1, tx = 0, ty = 0;
+      const pointers = new Map();
+      let dragStart = null;
+      let pinchStart = null;
+      const apply = () => { svg.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; };
+      const reset = () => { scale = 1; tx = 0; ty = 0; apply(); };
+      const zoom = factor => { scale = Math.max(1, Math.min(6, scale * factor)); if (scale === 1) { tx = 0; ty = 0; } apply(); };
+      document.getElementById('osm-chart-zoom-in')?.addEventListener('click', () => zoom(1.25));
+      document.getElementById('osm-chart-zoom-out')?.addEventListener('click', () => zoom(0.8));
+      document.getElementById('osm-chart-fit')?.addEventListener('click', reset);
+      viewport.addEventListener('pointerdown', event => {
+        if (event.target.closest('button')) return;
+        viewport.setPointerCapture(event.pointerId);
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (pointers.size === 1) dragStart = { x: event.clientX, y: event.clientY, tx, ty };
+        if (pointers.size === 2) {
+          const pts = [...pointers.values()];
+          pinchStart = {
+            distance: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+            scale, tx, ty,
+            midX: (pts[0].x + pts[1].x) / 2,
+            midY: (pts[0].y + pts[1].y) / 2
+          };
+        }
+      });
+      viewport.addEventListener('pointermove', event => {
+        if (!pointers.has(event.pointerId)) return;
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (pointers.size === 2 && pinchStart) {
+          const pts = [...pointers.values()];
+          const distance = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          scale = Math.max(1, Math.min(6, pinchStart.scale * distance / Math.max(1, pinchStart.distance)));
+          tx = pinchStart.tx + midX - pinchStart.midX;
+          ty = pinchStart.ty + midY - pinchStart.midY;
+          apply();
+        } else if (pointers.size === 1 && dragStart) {
+          tx = dragStart.tx + event.clientX - dragStart.x;
+          ty = dragStart.ty + event.clientY - dragStart.y;
+          apply();
+        }
+      });
+      const release = event => {
+        pointers.delete(event.pointerId);
+        if (pointers.size < 2) pinchStart = null;
+        if (pointers.size === 1) {
+          const remaining = [...pointers.values()][0];
+          dragStart = { x: remaining.x, y: remaining.y, tx, ty };
+        } else dragStart = null;
+      };
+      viewport.addEventListener('pointerup', release);
+      viewport.addEventListener('pointercancel', release);
+      viewport.addEventListener('wheel', event => {
+        event.preventDefault();
+        zoom(event.deltaY < 0 ? 1.12 : 0.89);
+      }, { passive: false });
+    }
 
-        <!-- Realistic Jeppesen Aerodrome Chart Plate SVG -->
-        <div class="bg-[#050912] rounded-2xl p-2.5 border border-[#1e2d42] relative overflow-hidden">
-          <div class="flex items-center justify-between px-1 mb-1">
-            <span class="text-[9px] font-mono font-extrabold uppercase tracking-wider text-slate-300">AERODROME & TAXIWAY LAYOUT</span>
-            <span class="text-[9px] font-mono text-sky-400">NOT TO SCALE • EFB</span>
-          </div>
+    let activeChartTab = 'diagram';
+    const USER_CUSTOM_CHARTS_KEY = 'if_user_custom_airport_charts_v1';
+    let userCustomAirportCharts = JSON.parse(localStorage.getItem(USER_CUSTOM_CHARTS_KEY) || '{}');
+    let currentChartModalIcao = 'VABB';
 
-          <svg viewBox="0 0 340 220" class="w-full h-56 select-none">
-            <defs>
-              <pattern id="jep-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e2d42" stroke-width="0.5" stroke-opacity="0.45" />
-              </pattern>
-            </defs>
-            <rect width="340" height="220" rx="10" fill="url(#jep-grid)" />
+    function getCustomChartsForAirport(icao) {
+      const code = (icao || 'VABB').toUpperCase();
+      return Array.isArray(userCustomAirportCharts[code]) ? userCustomAirportCharts[code] : [];
+    }
 
-            <!-- Aerodrome Boundary Perimeter -->
-            <polygon points="45,35 295,28 312,185 32,192" fill="#0b1322" fill-opacity="0.55" stroke="#1e2d42" stroke-dasharray="5 4" stroke-width="1" />
+    function toggleCustomChartForm() {
+      const form = document.getElementById('custom-chart-add-form');
+      if (form) form.classList.toggle('hidden');
+    }
 
-            <!-- Main Passenger Terminal Apron & Concourses -->
-            <g transform="translate(122, 24)">
-              <rect x="0" y="0" width="96" height="24" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1" />
-              <rect x="14" y="4" width="68" height="10" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="0.8" />
-              <text x="48" y="11.5" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="700">MAIN TERMINAL APRON</text>
-              <text x="48" y="21" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="5.5">GATES T1 / T2 • STANDS 1-42</text>
-            </g>
+    function handleCustomChartFileUpload(event, icao) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const titleInput = document.getElementById('custom-chart-title-input');
+      const chartTitle = (titleInput && titleInput.value.trim()) || file.name.replace(/\.[^.]+$/, '') || 'Custom Airport Chart';
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxDim = 1400;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          saveCustomAirportChartEntry(icao, chartTitle, dataUrl);
+          if (titleInput) titleInput.value = '';
+          event.target.value = '';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
 
-            <!-- Cargo / Remote Apron -->
-            <g transform="translate(22, 168)">
-              <rect x="0" y="0" width="74" height="18" rx="3" fill="#1e293b" stroke="#f59e0b" stroke-opacity="0.4" stroke-width="0.9" />
-              <text x="37" y="11" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="6" font-weight="700">CARGO / GA APRON</text>
-            </g>
+    function addCustomAirportChartByUrl(event, icao) {
+      event.preventDefault();
+      const titleInput = document.getElementById('custom-chart-title-input');
+      const urlInput = document.getElementById('custom-chart-url-input');
+      const cleanUrl = (urlInput && urlInput.value.trim()) || '';
+      if (!cleanUrl) return;
+      const chartTitle = (titleInput && titleInput.value.trim()) || 'Custom Chart Plate';
+      saveCustomAirportChartEntry(icao, chartTitle, cleanUrl);
+      if (titleInput) titleInput.value = '';
+      if (urlInput) urlInput.value = '';
+    }
 
-            <!-- Compass Rose Ring -->
-            <circle cx="170" cy="110" r="82" fill="none" stroke="#38bdf8" stroke-opacity="0.18" stroke-dasharray="3 3" stroke-width="1" />
-            <text x="170" y="22" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="8" font-weight="800">N 360°</text>
-            <text x="326" y="113" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="7.5">090°</text>
-            <text x="170" y="213" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="7.5">180°</text>
-            <text x="15" y="113" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="7.5">270°</text>
+    function saveCustomAirportChartEntry(icao, title, src) {
+      const code = (icao || 'VABB').toUpperCase();
+      if (!Array.isArray(userCustomAirportCharts[code])) userCustomAirportCharts[code] = [];
+      userCustomAirportCharts[code].unshift({
+        id: 'cchart-' + Date.now(),
+        title: title,
+        src: src,
+        addedAt: new Date().toLocaleDateString()
+      });
+      userCustomAirportCharts[code] = userCustomAirportCharts[code].slice(0, 8);
+      try {
+        localStorage.setItem(USER_CUSTOM_CHARTS_KEY, JSON.stringify(userCustomAirportCharts));
+        playCockpitSfx('chime');
+        renderCustomAirportChartsSection(code);
+        showComingSoon('Chart Saved!', `${code} ke liye "${title}" save ho gaya hai.`);
+      } catch (e) {
+        userCustomAirportCharts[code].shift();
+        showComingSoon('Storage Full', 'Image size thodi badi hai—chhoti image ya direct image URL use karein.');
+      }
+    }
 
-            <!-- Runways, Taxiways, Markings & ILS Cones -->
-            ${chartSvgContent}
+    function deleteCustomAirportChart(icao, idx) {
+      const code = (icao || 'VABB').toUpperCase();
+      if (Array.isArray(userCustomAirportCharts[code])) {
+        userCustomAirportCharts[code].splice(idx, 1);
+        localStorage.setItem(USER_CUSTOM_CHARTS_KEY, JSON.stringify(userCustomAirportCharts));
+        playCockpitSfx('switch_off');
+        renderCustomAirportChartsSection(code);
+      }
+    }
 
-            <!-- Chart Legend Footer -->
-            <g transform="translate(198, 198)">
-              <rect x="0" y="0" width="8" height="4" fill="#1e293b" stroke="#64748b" stroke-width="0.7" />
-              <text x="11" y="4" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="6">RWY</text>
-              <line x1="32" y1="2" x2="42" y2="2" stroke="#eab308" stroke-width="2" />
-              <text x="45" y="4" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="6">TWY</text>
-              <polygon points="68,2 76,0 76,4" fill="#10b981" fill-opacity="0.5" />
-              <text x="79" y="4" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="6">ILS LOC</text>
-            </g>
-          </svg>
-        </div>
-
-        <!-- Detailed Runway Physical & ILS Data Table -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Runway Physical & ILS Approach Data</span>
-            <span class="font-mono text-[9px] text-slate-400">ELEV / PCN / ILS</span>
-          </div>
-          ${ap.runways.map(r => `
-            <div class="bg-[#0b1220] p-2.5 rounded-xl border border-[#1e2d42] flex items-center justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-xs font-extrabold text-amber-300">RWY ${r.id}</span>
-                  <span class="font-mono text-xs font-bold text-white">CRS ${String(r.hdg).padStart(3, '0')}°</span>
-                  <span class="font-mono text-[10px] text-slate-400">TDZE ${r.elev || ap.elevFt}'</span>
-                </div>
-                <span class="text-[10px] text-slate-400 block mt-1">
-                  Dim: <strong class="font-mono text-slate-200">${formatNum(r.lengthFt)} × ${r.widthFt || 150} ft</strong> • <span class="font-mono text-[9px] text-slate-500">${r.pcn || '85/F/B/W/T'}</span>
-                </span>
+    function renderCustomAirportChartsSection(icao) {
+      const container = document.getElementById('custom-airport-charts-list');
+      if (!container) return;
+      const charts = getCustomChartsForAirport(icao);
+      if (charts.length === 0) {
+        container.innerHTML = `<p class="text-[10px] text-slate-400">Abhi ${escapeChartText(icao)} ke liye koi custom chart add nahi hai. Upar <strong class="text-sky-300">+ Add Chart</strong> tap karke apni gallery ya URL se chart jodein.</p>`;
+        return;
+      }
+      container.innerHTML = charts.map((c, idx) => {
+        const isPdf = /\.pdf(\?|$)/i.test(c.src);
+        return `
+          <div class="rounded-xl border border-sky-400/35 bg-[#070d19] p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-xs font-extrabold text-white block truncate">${escapeChartText(c.title)}</span>
+                <span class="text-[9px] font-mono text-slate-400">Added: ${escapeChartText(c.addedAt || 'Saved')}</span>
               </div>
-              <div class="text-right shrink-0">
-                <span class="font-mono text-xs font-extrabold text-sky-300 block">${r.ils || 'ILS / RNAV'}</span>
-                <span class="inline-block mt-1 px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-400/35 font-mono text-[9px] font-bold text-emerald-300">${r.cat || 'CAT I'}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${isPdf
+                  ? `<a href="${escapeChartText(c.src)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[10px] font-bold text-sky-300">Open PDF ↗</a>`
+                  : `<button type="button" onclick="window.open('${c.src.replace(/'/g, "\\'")}', '_blank')" class="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[10px] font-bold text-sky-300">Full ↗</button>`
+                }
+                <button type="button" onclick="deleteCustomAirportChart('${escapeChartText(icao)}', ${idx})" class="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/35 text-[10px] font-bold text-rose-300">Delete</button>
               </div>
             </div>
-          `).join('')}
+            ${isPdf
+              ? `<iframe src="${escapeChartText(c.src)}" class="w-full h-64 rounded-lg border border-[#1e2d42] bg-white"></iframe>`
+              : `<img src="${escapeChartText(c.src)}" alt="${escapeChartText(c.title)}" class="w-full max-h-80 object-contain rounded-lg border border-[#1e2d42] bg-[#040811]" />`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchChartTab(tab) {
+      activeChartTab = tab;
+      document.querySelectorAll('[data-chart-tab]').forEach(btn => {
+        const isActive = btn.dataset.chartTab === tab;
+        btn.className = isActive
+          ? 'flex-1 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-[11px] transition'
+          : 'flex-1 py-2 rounded-xl bg-[#0e1624] text-slate-300 font-bold text-[11px] border border-[#1e2d42] transition';
+      });
+      document.querySelectorAll('[data-chart-panel]').forEach(panel => {
+        panel.classList.toggle('hidden', panel.dataset.chartPanel !== tab);
+      });
+      // Re-trigger OSM load only when diagram tab is shown and not yet loaded
+      if (tab === 'diagram') {
+        const viewport = document.getElementById('osm-chart-viewport');
+        if (viewport && viewport.classList.contains('hidden') === false) return;
+      }
+    }
+
+    function renderApproachCards(icao) {
+      const procs = PROCEDURES_DB[icao];
+      if (!procs || !procs.approaches || !procs.approaches.length) {
+        return `<div class="py-8 text-center text-slate-400 text-xs">No approach data configured for ${icao}.</div>`;
+      }
+      return procs.approaches.map(a => `
+        <div class="bg-[#0b1220] rounded-xl border border-[#1e2d42] p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-xs font-extrabold text-amber-300">RWY ${a.rwy}</span>
+              <span class="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/35 font-mono text-[10px] font-bold text-sky-300">${a.type}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 font-mono text-[9px] font-bold text-emerald-300">${a.cat}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-[#070d19] rounded-lg p-2 border border-[#1e2d42]">
+              <span class="block text-[8px] uppercase text-slate-500">ILS / LOC</span>
+              <span class="font-mono text-xs font-extrabold text-sky-300">${a.freq}</span>
+            </div>
+            <div class="bg-[#070d19] rounded-lg p-2 border border-[#1e2d42]">
+              <span class="block text-[8px] uppercase text-slate-500">Course</span>
+              <span class="font-mono text-xs font-extrabold text-white">${a.course}</span>
+            </div>
+            <div class="bg-[#070d19] rounded-lg p-2 border border-[#1e2d42]">
+              <span class="block text-[8px] uppercase text-slate-500">Glide</span>
+              <span class="font-mono text-xs font-extrabold text-amber-300">${a.gs}</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="bg-[#070d19] rounded-lg p-2 border border-[#1e2d42]">
+              <span class="block text-[8px] uppercase text-slate-500">DA / DH</span>
+              <span class="font-mono text-xs font-bold text-emerald-300">${a.da}</span>
+            </div>
+            <div class="bg-[#070d19] rounded-lg p-2 border border-[#1e2d42]">
+              <span class="block text-[8px] uppercase text-slate-500">Min Vis / RVR</span>
+              <span class="font-mono text-xs font-bold text-white">${a.vis}</span>
+            </div>
+          </div>
+          <div class="bg-[#060b14] rounded-lg p-2 border border-[#1e2d42]">
+            <span class="block text-[8px] uppercase text-slate-500 mb-0.5">Missed Approach</span>
+            <p class="text-[11px] text-slate-300 leading-relaxed">${a.missed}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderSidStarCards(icao) {
+      const procs = PROCEDURES_DB[icao];
+      if (!procs) {
+        return `<div class="py-8 text-center text-slate-400 text-xs">No SID/STAR data configured for ${icao}.</div>`;
+      }
+      let html = '';
+      if (procs.sids && procs.sids.length) {
+        html += `<div class="mb-3"><span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-400">SIDs (Departures)</span></div>`;
+        html += procs.sids.map(s => `
+          <div class="bg-[#0b1220] rounded-xl border border-sky-400/25 p-3 mb-2">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-mono text-sm font-extrabold text-sky-300">${s.name}</span>
+              <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 font-mono text-[10px] font-bold text-amber-300">RWY ${s.rwy}</span>
+            </div>
+            <p class="font-mono text-[11px] text-white leading-relaxed break-words">${s.route}</p>
+            <p class="text-[10px] text-slate-400 mt-1">${s.notes}</p>
+          </div>
+        `).join('');
+      }
+      if (procs.stars && procs.stars.length) {
+        html += `<div class="mb-3 mt-4"><span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">STARs (Arrivals)</span></div>`;
+        html += procs.stars.map(s => `
+          <div class="bg-[#0b1220] rounded-xl border border-emerald-400/25 p-3 mb-2">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-mono text-sm font-extrabold text-emerald-300">${s.name}</span>
+              <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 font-mono text-[10px] font-bold text-amber-300">RWY ${s.rwy}</span>
+            </div>
+            <p class="font-mono text-[11px] text-white leading-relaxed break-words">${s.route}</p>
+            <p class="text-[10px] text-slate-400 mt-1">${s.notes}</p>
+          </div>
+        `).join('');
+      }
+      if (!html) html = `<div class="py-8 text-center text-slate-400 text-xs">No SID/STAR data for ${icao}.</div>`;
+      return html;
+    }
+
+    function renderExternalLinks(icao, ap) {
+      const source = getAirportChartSource(icao);
+      const skyVector = `https://skyvector.com/airport/${icao}`;
+      const openNav = `https://opennav.com/airport/${icao}`;
+      return `
+        <div class="space-y-2.5">
+          ${source ? `
+            <a href="${source.url}" target="_blank" rel="noopener noreferrer" class="block bg-emerald-500/10 border border-emerald-400/35 rounded-xl p-3 hover:bg-emerald-500/20 transition">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold text-emerald-300">Official AIP Portal</span>
+                <span class="text-[9px] font-mono text-emerald-200">↗ OPEN</span>
+              </div>
+              <p class="text-[11px] text-slate-300 mt-1">${escapeChartText(source.name)}</p>
+            </a>
+          ` : ''}
+          <a href="${skyVector}" target="_blank" rel="noopener noreferrer" class="block bg-sky-500/10 border border-sky-400/35 rounded-xl p-3 hover:bg-sky-500/20 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold text-sky-300">SkyVector Airport Page</span>
+              <span class="text-[9px] font-mono text-sky-200">↗ OPEN</span>
+            </div>
+            <p class="text-[11px] text-slate-300 mt-1">Charts, procedures & airport info on SkyVector</p>
+          </a>
+          <a href="${openNav}" target="_blank" rel="noopener noreferrer" class="block bg-amber-500/10 border border-amber-400/35 rounded-xl p-3 hover:bg-amber-500/20 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold text-amber-300">OpenNav Airport</span>
+              <span class="text-[9px] font-mono text-amber-200">↗ OPEN</span>
+            </div>
+            <p class="text-[11px] text-slate-300 mt-1">Open navigation data & procedures</p>
+          </a>
+          <p class="text-[9px] text-slate-500 leading-relaxed pt-1">External links open in a new tab. Always verify chart effective dates and NOTAMs before real-world use. These are training references for Infinite Flight only.</p>
+        </div>
+      `;
+    }
+
+    async function openAirportChartsModal(icao) {
+      const cleanIcao = (icao || 'VABB').toUpperCase();
+      const ap = AIRPORTS_DB.find(a => a.icao === cleanIcao) || AIRPORTS_DB[0];
+      const token = ++airportChartRequestToken;
+      const source = getAirportChartSource(ap.icao);
+      document.getElementById('chart-modal-title').textContent = `${ap.icao} — ${ap.name}`;
+      const coordsEl = document.getElementById('chart-modal-coords');
+      if (coordsEl) coordsEl.textContent = `${ap.coords || 'Coordinates unavailable'} • VAR ${ap.magVar || 'n/a'}`;
+      const badge = document.getElementById('chart-modal-source-badge');
+      if (badge) badge.textContent = source ? 'AIP + PROCEDURES' : 'PROCEDURES + OPEN DATA';
+
+      const body = document.getElementById('airport-charts-body');
+      const officialViewer = buildOfficialAirportChartViewer(ap.icao);
+
+      body.innerHTML = `
+        ${officialViewer}
+
+        <!-- Chart Tabs -->
+        <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#0b1220] border border-[#1e2d42]">
+          <button data-chart-tab="diagram" onclick="switchChartTab('diagram')" class="flex-1 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-[11px] transition">Diagram</button>
+          <button data-chart-tab="approaches" onclick="switchChartTab('approaches')" class="flex-1 py-2 rounded-xl bg-[#0e1624] text-slate-300 font-bold text-[11px] border border-[#1e2d42] transition">Approaches</button>
+          <button data-chart-tab="sidstar" onclick="switchChartTab('sidstar')" class="flex-1 py-2 rounded-xl bg-[#0e1624] text-slate-300 font-bold text-[11px] border border-[#1e2d42] transition">SID / STAR</button>
+          <button data-chart-tab="external" onclick="switchChartTab('external')" class="flex-1 py-2 rounded-xl bg-[#0e1624] text-slate-300 font-bold text-[11px] border border-[#1e2d42] transition">External</button>
+        </div>
+
+        <!-- TAB: Diagram -->
+        <div data-chart-panel="diagram" class="space-y-3">
+          <!-- Custom User-Uploaded / URL Airport Charts Section -->
+          <section class="rounded-xl border border-amber-400/40 bg-[#0b1526] p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">My Custom Charts (${escapeChartText(ap.icao)})</span>
+                <p class="text-[9px] text-slate-400 mt-0.5">Apne khud ke Jeppesen / Airport charts gallery ya URL se save karein</p>
+              </div>
+              <button type="button" onclick="toggleCustomChartForm()" class="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[10px] shrink-0 active:scale-95 transition">
+                + Add Chart
+              </button>
+            </div>
+
+            <div id="custom-chart-add-form" class="hidden pt-2 border-t border-[#1e2d42] space-y-2">
+              <input id="custom-chart-title-input" type="text" placeholder="Chart Name (e.g. VABB ILS RWY 27 / Parking Stand)" class="w-full bg-[#070d19] border border-[#1e2d42] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+              <label class="block w-full cursor-pointer bg-[#0e1624] hover:border-sky-400 border border-[#1e2d42] rounded-lg px-3 py-2 text-center text-xs font-bold text-sky-200 transition">
+                <span>📁 Choose Chart Image From Phone / PC</span>
+                <input type="file" accept="image/*" onchange="handleCustomChartFileUpload(event, '${escapeChartText(ap.icao)}')" class="hidden" />
+              </label>
+              <form onsubmit="addCustomAirportChartByUrl(event, '${escapeChartText(ap.icao)}')" class="flex gap-1.5">
+                <input id="custom-chart-url-input" type="url" required placeholder="Ya Chart Image / PDF URL paste karein (https://...)" class="flex-1 bg-[#070d19] border border-[#1e2d42] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-extrabold text-[10px] shrink-0">Save URL</button>
+              </form>
+            </div>
+
+            <div id="custom-airport-charts-list" class="space-y-2"></div>
+          </section>
+          <section class="rounded-xl border border-sky-400/35 bg-[#080f1d] p-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">Airport Diagram (OSM)</span>
+                <p class="text-[9px] text-slate-400 mt-0.5">OpenStreetMap geometry • not for real-world navigation</p>
+              </div>
+              <span class="text-[9px] font-mono text-amber-300">NOT AN AIP CHART</span>
+            </div>
+            <div id="osm-chart-status" class="mt-3 rounded-lg bg-[#0e1624] border border-[#1e2d42] p-3 text-[11px] text-slate-300">Loading mapped airport geometry…</div>
+            <div id="osm-chart-tools" class="hidden flex items-center justify-between gap-2 mt-2">
+              <span class="text-[9px] text-slate-400">Drag to pan • pinch / wheel to zoom</span>
+              <div class="flex gap-1.5">
+                <button id="osm-chart-zoom-out" class="w-8 h-8 rounded-lg bg-[#132238] border border-sky-400/30 text-sky-200 font-bold">−</button>
+                <button id="osm-chart-fit" class="px-2 h-8 rounded-lg bg-[#132238] border border-sky-400/30 text-sky-200 text-[10px] font-bold">FIT</button>
+                <button id="osm-chart-zoom-in" class="w-8 h-8 rounded-lg bg-[#132238] border border-sky-400/30 text-sky-200 font-bold">+</button>
+              </div>
+            </div>
+            <div id="osm-chart-viewport" class="hidden mt-2 w-full h-[48vh] min-h-[280px] max-h-[520px] overflow-hidden rounded-lg border border-[#263b57] bg-[#070d19]" style="touch-action:none"></div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[9px] text-slate-400">
+              <span><i class="inline-block w-3 h-1.5 bg-slate-400 rounded mr-1"></i>Runway</span>
+              <span><i class="inline-block w-3 h-1.5 bg-amber-400 rounded mr-1"></i>Taxiway</span>
+              <span><i class="inline-block w-3 h-1.5 bg-slate-600 rounded mr-1"></i>Apron</span>
+              <span><i class="inline-block w-3 h-1.5 bg-sky-400 rounded mr-1"></i>Terminal</span>
+            </div>
+          </section>
+
+          <section class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Runway Reference Data</span>
+              <span class="font-mono text-[9px] text-amber-200">VERIFY WITH AIP</span>
+            </div>
+            ${ap.runways.map(r => `
+              <div class="bg-[#0b1220] p-2.5 rounded-xl border border-[#1e2d42] flex items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-xs font-extrabold text-amber-300">RWY ${escapeChartText(r.id)}</span>
+                    <span class="font-mono text-xs font-bold text-white">CRS ${String(r.hdg).padStart(3, '0')}°</span>
+                    <span class="font-mono text-[10px] text-slate-400">ELEV ${escapeChartText(r.elev || ap.elevFt)} ft</span>
+                  </div>
+                  <span class="text-[10px] text-slate-400 block mt-1">Dim: <strong class="font-mono text-slate-200">${formatNum(r.lengthFt)} × ${formatNum(r.widthFt || 150)} ft</strong> • ${escapeChartText(r.pcn || 'N/A')}</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="font-mono text-xs font-extrabold text-sky-300 block">${escapeChartText(r.ils || '—')}</span>
+                  <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 font-mono text-[9px] font-bold text-amber-200">${escapeChartText(r.cat || '—')}</span>
+                </div>
+              </div>`).join('')}
+          </section>
+        </div>
+
+        <!-- TAB: Approaches -->
+        <div data-chart-panel="approaches" class="hidden space-y-2.5">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">ILS / Approach Procedures</span>
+            <span class="text-[9px] font-mono text-amber-300">SIM REFERENCE</span>
+          </div>
+          <p class="text-[9px] text-slate-500 leading-relaxed">Approximate training values for Infinite Flight. Not certified for real-world navigation. Always cross-check current AIP.</p>
+          ${renderApproachCards(ap.icao)}
+        </div>
+
+        <!-- TAB: SID / STAR -->
+        <div data-chart-panel="sidstar" class="hidden space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">SID & STAR Procedures</span>
+            <span class="text-[9px] font-mono text-amber-300">SIM REFERENCE</span>
+          </div>
+          <p class="text-[9px] text-slate-500 leading-relaxed">Common published procedures simplified for IF dispatch. Route strings can be copied into FMC / SimBrief.</p>
+          ${renderSidStarCards(ap.icao)}
+        </div>
+
+        <!-- TAB: External -->
+        <div data-chart-panel="external" class="hidden space-y-2">
+          <div class="flex items-center justify-between px-0.5 mb-1">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">External Chart Sources</span>
+          </div>
+          ${renderExternalLinks(ap.icao, ap)}
         </div>
       `;
 
+      activeChartTab = 'diagram';
+      renderCustomAirportChartsSection(ap.icao);
       playCockpitSfx('tap');
       document.getElementById('airport-charts-modal').classList.remove('hidden');
+
+      // Load OSM geometry
+      const status = document.getElementById('osm-chart-status');
+      try {
+        const ways = await fetchOpenAirportGeometry(ap);
+        if (token !== airportChartRequestToken) return;
+        const svgMarkup = buildOpenAirportSvg(ways);
+        const viewport = document.getElementById('osm-chart-viewport');
+        if (!viewport) return;
+        viewport.innerHTML = svgMarkup;
+        viewport.classList.remove('hidden');
+        document.getElementById('osm-chart-tools')?.classList.remove('hidden');
+        if (status) status.classList.add('hidden');
+        const svg = document.getElementById('osm-airport-svg');
+        if (svg) {
+          svg.style.width = '100%';
+          svg.style.height = '100%';
+          svg.style.display = 'block';
+          svg.style.transformOrigin = 'center center';
+          svg.style.transition = 'transform 0.08s linear';
+        }
+        attachAirportChartGestures();
+      } catch (error) {
+        if (token !== airportChartRequestToken) return;
+        if (status) {
+          status.innerHTML = `<span class="font-bold text-amber-300">Geometry unavailable</span><p class="mt-1 text-slate-400">${escapeChartText(error.message || 'Could not load open airport geometry.')}</p><button id="osm-chart-retry" class="mt-2 px-3 py-2 rounded-lg bg-sky-500/15 border border-sky-400/35 text-sky-200 text-[10px] font-bold">Retry</button>`;
+          document.getElementById('osm-chart-retry')?.addEventListener('click', () => openAirportChartsModal(ap.icao));
+        }
+      }
     }
 
     function closeAirportChartsModal() {
@@ -2345,12 +3244,12 @@
 
     // Instant Zero-Delay Preloaded Custom Sound Effects
     const CUSTOM_SOUNDS = {
-      tap: 'soundshelfstudio-ui-click-deep-512211.mp3',
-      slide: 'dragon-studio-light-switch-382712.mp3',
-      switch_on: 'virtual_vibes-single-mouse-click-sound-hd-379373.mp3',
-      switch_off: 'justsomesounds-click-sound-432501.mp3',
-      chime: 'dragon-studio-light-switch-382712.mp3',
-      dispatch: 'freesound_community-082499_thermal-receipt-print-amp-cut-48054.mp3'
+      tap: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/soundshelfstudio-ui-click-deep-512211.mp3',
+      slide: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3',
+      switch_on: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/virtual_vibes-single-mouse-click-sound-hd-379373.mp3',
+      switch_off: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/justsomesounds-click-sound-432501.mp3',
+      chime: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/dragon-studio-light-switch-382712.mp3',
+      dispatch: 'https://raw.githubusercontent.com/quantumworld365/IF-Flight-Deck/main/freesound_community-082499_thermal-receipt-print-amp-cut-48054.mp3'
     };
 
     const PRELOADED_AUDIO = {};
@@ -3132,7 +4031,7 @@
                 <span class="font-mono text-xs font-bold text-white mt-0.5 block">${ac.runway.landing}</span>
               </div>
               <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
-                <span class="block text-[10px] text-slate-400 uppercase">Approach Vref Est.</span>
+                <span class="block text-[10px] text-slate-400 uppercase">Approach Vref</span>
                 <span class="font-mono text-xs font-bold text-sky-400 mt-0.5 block">${ac.runway.vref}</span>
               </div>
               <div class="bg-[#070d19] p-2.5 rounded-xl border border-[#1e2d42]">
@@ -3811,10 +4710,10 @@
       const excessMarginRatio = Math.max(0, Math.min(1, marginFt / rwyLenFt));
       const flexTemp = Math.min(64, Math.max(oat + 4, Math.round(oat + 12 + excessMarginRatio * 28)));
       const useToga = surface !== 'DRY' || rwyUsedPct > 84 || headwind < -8 || ac.category === 'Military' || ac.id === 'c172';
-      document.getElementById('out-flex').textContent = useToga ? 'TOGA MODEL' : `FLEX EST. +${flexTemp}°C`;
+      document.getElementById('out-flex').textContent = useToga ? 'TOGA (100%)' : `FLEX +${flexTemp}°C`;
 
       const trimUnits = (2.8 + weightRatio * 2.6).toFixed(1);
-      document.getElementById('out-trim').textContent = `EST. UP ${trimUnits}`;
+      document.getElementById('out-trim').textContent = `UP ${trimUnits}`;
 
       document.getElementById('out-todr-text').textContent = `${formatNum(todrFt)} / ${formatNum(rwyLenFt)} ft`;
       document.getElementById('out-pct-rwy').textContent = `${rwyUsedPct}% RWY`;
@@ -3848,44 +4747,39 @@
         dIcon.className = 'w-7 h-7 rounded-lg bg-rose-500/25 flex items-center justify-center text-rose-300 shrink-0 font-bold text-sm';
         dIcon.textContent = '✕';
         dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-rose-300';
-        dTitle.textContent = 'MODEL FLAG • WEIGHT';
-        dSub.textContent = `Entered takeoff weight is ${formatNum(towKg - ac.mtowKg)} kg above the stored MTOW value.`;
+        dTitle.textContent = 'NO-GO — MTOW EXCEEDED';
+        dSub.textContent = `Reduce fuel or payload by at least ${formatNum(towKg - ac.mtowKg)} kg before departure.`;
       } else if (marginFt < 0) {
         banner.className = 'rounded-xl p-3 mb-3 bg-rose-500/15 border border-rose-400/45 flex items-center gap-2.5';
         dIcon.className = 'w-7 h-7 rounded-lg bg-rose-500/25 flex items-center justify-center text-rose-300 shrink-0 font-bold text-sm';
         dIcon.textContent = '✕';
         dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-rose-300';
-        dTitle.textContent = 'MODEL FLAG • RUNWAY';
-        dSub.textContent = `Estimated takeoff run exceeds the entered runway length by ${formatNum(Math.abs(marginFt))} ft.`;
+        dTitle.textContent = 'NO-GO — RUNWAY TOO SHORT';
+        dSub.textContent = `Required TODR exceeds available runway by ${formatNum(Math.abs(marginFt))} ft. Select longer runway or reduce weight.`;
       } else if (crosswind > maxXwind || tailwindKt > 15) {
         banner.className = 'rounded-xl p-3 mb-3 bg-rose-500/15 border border-rose-400/45 flex items-center gap-2.5';
         dIcon.className = 'w-7 h-7 rounded-lg bg-rose-500/25 flex items-center justify-center text-rose-300 shrink-0 font-bold text-sm';
         dIcon.textContent = '!';
         dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-rose-300';
-        dTitle.textContent = 'MODEL FLAG • WIND';
+        dTitle.textContent = 'NO-GO — WIND LIMIT EXCEEDED';
         dSub.textContent = crosswind > maxXwind
-          ? `Calculated crosswind (${crosswind} kt) is above the stored reference value (${maxXwind} kt) for ${ac.icao}.`
-          : `Calculated tailwind (${tailwindKt} kt) is above the tool's 15 kt reference threshold.`;
+          ? `Crosswind (${crosswind} kt) exceeds ${ac.icao} demonstrated limit (${maxXwind} kt). Select reciprocal/cross runway.`
+          : `Tailwind (${tailwindKt} kt) exceeds 15 kt takeoff limit. Switch to opposite runway direction.`;
       } else if (rwyUsedPct > 85 || crosswind > maxXwind * 0.8 || tailwindKt > 8 || surface !== 'DRY') {
         banner.className = 'rounded-xl p-3 mb-3 bg-amber-500/15 border border-amber-400/45 flex items-center gap-2.5';
         dIcon.className = 'w-7 h-7 rounded-lg bg-amber-500/25 flex items-center justify-center text-amber-300 shrink-0 font-bold text-sm';
         dIcon.textContent = '!';
         dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-amber-300';
-        dTitle.textContent = 'MODEL FLAG • CAUTION';
-        dSub.textContent = `${surface !== 'DRY' ? surface + ' surface selected. ' : ''}${rwyUsedPct > 85 ? 'Estimated runway utilization is ' + rwyUsedPct + '%. ' : ''}${crosswind > maxXwind * 0.8 ? 'Crosswind is near the stored reference value. ' : ''}${tailwindKt > 8 ? 'Tailwind is above the tool caution threshold.' : ''}`;
+        dTitle.textContent = 'DISPATCH WITH CAUTION';
+        dSub.textContent = `${surface !== 'DRY' ? surface + ' runway active. ' : ''}${rwyUsedPct > 85 ? 'High runway utilization (' + rwyUsedPct + '%). ' : ''}Use TOGA thrust and verify V1/VR callouts.`;
       } else {
-        banner.className = 'rounded-xl p-3 mb-3 bg-sky-500/10 border border-sky-400/35 flex items-center gap-2.5';
-        dIcon.className = 'w-7 h-7 rounded-lg bg-sky-500/20 flex items-center justify-center text-sky-300 shrink-0 font-bold text-sm';
-        dIcon.textContent = 'i';
-        dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-sky-300';
-        dTitle.textContent = 'MODEL CHECK';
-        dSub.textContent = 'No configured model threshold was triggered. This is not a dispatch approval.';
+        banner.className = 'rounded-xl p-3 mb-3 bg-emerald-500/15 border border-emerald-400/40 flex items-center gap-2.5';
+        dIcon.className = 'w-7 h-7 rounded-lg bg-emerald-500/25 flex items-center justify-center text-emerald-300 shrink-0 font-bold text-sm';
+        dIcon.textContent = '✓';
+        dTitle.className = 'text-xs font-extrabold uppercase tracking-wider text-emerald-300';
+        dTitle.textContent = 'DISPATCH APPROVED';
+        dSub.textContent = 'All weight, crosswind, and runway margin limits satisfied.';
       }
-
-      // Keep the result available, but never present heuristic thresholds as dispatch authority.
-      const modelNote = dSub.textContent;
-      dTitle.textContent = 'SIMULATOR ESTIMATE • NOT VALIDATED';
-      dSub.textContent = `${modelNote} These outputs are simplified heuristics, not validated aircraft performance data.`;
 
       const ldgInput = document.getElementById('ldg-wt-num');
       if (ldgInput) {
@@ -4111,16 +5005,14 @@
       const metar = document.getElementById('metar-raw-text').textContent.trim();
 
       const text = [
-        `=== IF FLIGHT DECK // SIMULATOR ESTIMATE — NOT VALIDATED ===`,
-        `WARNING: Heuristic simulator estimates only; not manufacturer/airline performance data. Not for real-world flight operations.`,
+        `=== IF FLIGHT DECK // TAKEOFF OPT BRIEFING ===`,
         `AIRCRAFT: ${ac.name} (${ac.icao})`,
-        `DEPARTURE: ${icao} RWY ${rwy} | MODEL INDICATION: ${status}`,
+        `DEPARTURE: ${icao} RWY ${rwy} | STATUS: ${status}`,
         `TOW: ${tow}`,
         `FLAPS: ${flaps} | THRUST: ${flex} | TRIM: ${trim}`,
         `V-SPEEDS: V1 ${v1} / VR ${vr} / V2 ${v2}`,
         `TODR / TORA: ${todr}`,
-        `METAR: ${metar}`,
-        `DISCLAIMER: Independently verify all speeds, distances, limits and procedures.`
+        `METAR: ${metar}`
       ].join('\n');
 
       const ta = document.createElement('textarea');
@@ -4129,9 +5021,9 @@
       ta.select();
       try {
         document.execCommand('copy');
-        showComingSoon('Estimate Briefing Copied', `${ac.icao} simulator estimate summary copied. It includes a not-validated disclaimer.`);
+        showComingSoon('Briefing Copied!', `${ac.icao} takeoff V-speeds (${v1} / ${vr} / ${v2}) aur OPT summary clipboard par copy ho gaya hai.`);
       } catch (e) {
-        showComingSoon('Estimate Briefing Ready', 'Simulator estimate summary generated with a not-validated disclaimer.');
+        showComingSoon('Copy Ready', 'Takeoff performance summary generated.');
       }
       document.body.removeChild(ta);
     }
@@ -5331,7 +6223,7 @@
           {
             title: '3. Before Takeoff',
             items: [
-              { id: 'bo12', sys: 'FLT CTL', label: 'Flaps (5 / 10 / 15) & Trim Model', state: 'GREEN BAND' },
+              { id: 'bo12', sys: 'FLT CTL', label: 'Flaps (5 / 10 / 15) & Stab Trim', state: 'GREEN BAND' },
               { id: 'bo13', sys: 'BRAKE', label: 'Autobrake Selector', state: 'RTO' },
               { id: 'bo14', sys: 'AIR', label: 'Engine Gens ON, Packs AUTO, APU', state: 'OFF' },
               { id: 'bo15', sys: 'LT', label: 'Landing Lights & Strobe Lights', state: 'ON' },
@@ -5341,7 +6233,7 @@
           {
             title: '4. Approach & Landing',
             items: [
-              { id: 'bo17', sys: 'MCP', label: 'Altimeters QNH & Approach Vref Est.', state: 'SET' },
+              { id: 'bo17', sys: 'MCP', label: 'Altimeters QNH & Approach Vref', state: 'SET' },
               { id: 'bo18', sys: 'GEAR', label: 'Landing Gear & Speedbrake', state: 'DOWN / ARMED' },
               { id: 'bo19', sys: 'BRAKE', label: 'Autobrake (2 / 3) & Flaps 30', state: 'SET' },
               { id: 'bo20', sys: 'REV', label: 'Reverse Thrust & Manual Braking', state: '60 KTS STOW' }
