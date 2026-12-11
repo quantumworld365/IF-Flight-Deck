@@ -103,6 +103,30 @@
     #osm-airport-svg .osm-north { fill: #38bdf8; font: 800 22px 'JetBrains Mono', monospace; }
     #osm-airport-svg .osm-attribution { fill: #94a3b8; font: 12px 'Inter', sans-serif; }
   </style>
+
+<!-- Leaflet 2D Route Map Library -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    .leaflet-container { background: #060c18 !important; font-family: 'JetBrains Mono', monospace; }
+    .leaflet-control-attribution { display: none !important; }
+    .dark-osm-tiles {
+      filter: invert(0.92) hue-rotate(195deg) saturate(1.15) brightness(0.88) contrast(1.22);
+    }
+    .route-airport-pill {
+      background: rgba(7, 13, 25, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      color: #f8fafc;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+    }
+  </style>
+
 </head>
 <body class="min-h-screen flex justify-center bg-[#040811] selection:bg-sky-500/30 selection:text-sky-200">
 
@@ -935,18 +959,33 @@
       </div>
 
       <!-- Bottom Route Briefing Card -->
-      <div class="relative z-10 w-full max-w-[480px] max-h-[60vh] bg-[#080f1d] border-t sm:border border-amber-400/35 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
-        <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220]">
-          <div class="flex items-center gap-2">
-            <span id="rd-mode-badge" class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-[10px] font-bold text-amber-300">VA DISPATCH</span>
-            <span id="rd-flight-no" class="font-mono text-xs font-extrabold text-white">AIV101</span>
+      <div class="relative z-10 w-full max-w-[480px] max-h-[64vh] bg-[#080f1d] border-t sm:border border-amber-400/35 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-[#1e2d42] bg-[#0b1220] gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="rd-mode-badge" class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-mono text-[10px] font-bold text-amber-300 shrink-0">VA DISPATCH</span>
+            <span id="rd-flight-no" class="font-mono text-xs font-extrabold text-white truncate">AIV101</span>
           </div>
-          <button onclick="closeRouteDetailModal()" class="w-8 h-8 rounded-full bg-[#111b2e] border border-white/15 flex items-center justify-center text-white hover:bg-rose-500/20">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-            </svg>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="rd-toggle-map-btn" onclick="toggleRoute2DMap()" class="px-2.5 py-1 rounded-full bg-[#0e1624] border border-sky-400/45 text-sky-300 font-mono text-[10px] font-extrabold transition">
+              🗺️ Route Map
+            </button>
+            <button onclick="closeRouteDetailModal()" class="w-8 h-8 rounded-full bg-[#111b2e] border border-white/15 flex items-center justify-center text-white hover:bg-rose-500/20">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+              </svg>
+            </button>
+          </div>
         </div>
+
+        <!-- Expandable 2D Interactive Route Map Panel -->
+        <div id="rd-2d-map-panel" class="hidden relative w-full h-56 bg-[#060c18] border-b border-[#1e2d42] shrink-0 overflow-hidden">
+          <div id="rd-leaflet-map" class="w-full h-full z-0"></div>
+          <div class="pointer-events-none absolute top-2.5 inset-x-3 z-[500] flex items-center justify-between">
+            <span id="rd-map-pair-badge" class="px-2.5 py-0.5 rounded-lg bg-[#070d19]/90 border border-sky-400/40 font-mono text-[10px] font-bold text-sky-300">DEP ➔ ARR</span>
+            <span class="px-2 py-0.5 rounded-lg bg-[#070d19]/90 border border-white/10 font-mono text-[9px] text-amber-300">LIVE PATH</span>
+          </div>
+        </div>
+
         <div id="route-detail-body" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3.5"></div>
       </div>
     </div>
@@ -1250,7 +1289,7 @@
     </div>
 
     <!-- Custom Toast Notification -->
-    <div id="toast-box" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[420px] cockpit-panel border-amber-400/40 rounded-2xl p-3.5 shadow-2xl animate-slide-up">
+    <div id="toast-box" class="hidden fixed bottom-24 inset-x-0 mx-auto z-50 w-[92%] max-w-[440px] cockpit-panel border-amber-400/40 rounded-2xl p-3.5 shadow-2xl animate-fade-in">
       <div class="flex items-start gap-3">
         <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -2135,6 +2174,34 @@
       { icao: 'RKSI', name: 'Seoul Incheon Intl', coords: "37°27.8'N 126°26.4'E", magVar: '8°W', transAlt: '14,000 ft / FL140', elevFt: 23, atis: '128.40', ground: '121.75', tower: '118.20', approach: '119.10', defaultWx: { wdir: 330, wspd: 13, oat: 14, qnh: 1018 }, runways: [{ id: '33L', hdg: 333, lengthFt: 12303, widthFt: 197, elev: 23, ils: '109.70 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '15R', hdg: 153, lengthFt: 12303, widthFt: 197, elev: 22, ils: '109.10 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '34R', hdg: 333, lengthFt: 13123, widthFt: 197, elev: 23, ils: '108.50 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '16L', hdg: 153, lengthFt: 13123, widthFt: 197, elev: 21, ils: '111.70 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }] },
       { icao: 'YSSY', name: 'Sydney Kingsford Smith', coords: "33°56.8'S 151°10.6'E", magVar: '12°E', transAlt: '10,000 ft / FL110', elevFt: 21, atis: '126.25', ground: '121.70', tower: '120.50', approach: '124.40', defaultWx: { wdir: 170, wspd: 16, oat: 24, qnh: 1014 }, runways: [{ id: '16R', hdg: 168, lengthFt: 12999, widthFt: 148, elev: 14, ils: '109.50 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }, { id: '34L', hdg: 348, lengthFt: 12999, widthFt: 148, elev: 21, ils: '110.10 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }, { id: '16L', hdg: 168, lengthFt: 7999, widthFt: 148, elev: 12, ils: '110.90 MHz', cat: 'CAT I', pcn: '82/F/B/W/T' }, { id: '34R', hdg: 348, lengthFt: 7999, widthFt: 148, elev: 16, ils: '109.90 MHz', cat: 'CAT I', pcn: '82/F/B/W/T' }] },
       { icao: 'NZAA', name: 'Auckland International', coords: "37°00.5'S 174°47.5'E", magVar: '19°E', transAlt: '13,000 ft / FL150', elevFt: 23, atis: '127.80', ground: '121.90', tower: '118.70', approach: '124.30', defaultWx: { wdir: 230, wspd: 15, oat: 19, qnh: 1015 }, runways: [{ id: '23L', hdg: 232, lengthFt: 11926, widthFt: 148, elev: 23, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '88/R/B/W/T' }, { id: '05R', hdg: 52, lengthFt: 11926, widthFt: 148, elev: 14, ils: '109.90 MHz', cat: 'CAT I', pcn: '88/R/B/W/T' }] },
+      { icao: 'KATL', name: 'Atlanta Hartsfield-Jackson', coords: "33°38.2'N 084°25.7'W", magVar: '5°W', transAlt: '18,000 ft / FL180', elevFt: 1026, atis: '119.65', ground: '121.90', tower: '119.10', approach: '127.90', defaultWx: { wdir: 270, wspd: 14, oat: 22, qnh: 1016 }, runways: [{ id: '26R', hdg: 271, lengthFt: 12390, widthFt: 150, elev: 1026, ils: '110.10 MHz', cat: 'CAT IIIB', pcn: '100/R/B/W/T' }, { id: '08L', hdg: 91, lengthFt: 12390, widthFt: 150, elev: 985, ils: '109.30 MHz', cat: 'CAT IIIB', pcn: '100/R/B/W/T' }, { id: '27L', hdg: 271, lengthFt: 11889, widthFt: 150, elev: 1015, ils: '108.90 MHz', cat: 'CAT IIIB', pcn: '100/R/B/W/T' }, { id: '09R', hdg: 91, lengthFt: 11889, widthFt: 150, elev: 975, ils: '110.50 MHz', cat: 'CAT I', pcn: '100/R/B/W/T' }, { id: '28', hdg: 271, lengthFt: 9000, widthFt: 150, elev: 1002, ils: '111.75 MHz', cat: 'CAT IIIB', pcn: '95/R/B/W/T' }] },
+      { icao: 'KORD', name: "Chicago O'Hare International", coords: "41°58.7'N 087°54.3'W", magVar: '4°W', transAlt: '18,000 ft / FL180', elevFt: 680, atis: '135.40', ground: '121.90', tower: '120.75', approach: '119.00', defaultWx: { wdir: 280, wspd: 16, oat: 14, qnh: 1017 }, runways: [{ id: '28C', hdg: 273, lengthFt: 13000, widthFt: 200, elev: 672, ils: '108.95 MHz', cat: 'CAT IIIB', pcn: '105/R/B/W/T' }, { id: '10C', hdg: 93, lengthFt: 13000, widthFt: 200, elev: 668, ils: '111.10 MHz', cat: 'CAT IIIB', pcn: '105/R/B/W/T' }, { id: '27R', hdg: 273, lengthFt: 11245, widthFt: 150, elev: 680, ils: '110.75 MHz', cat: 'CAT IIIB', pcn: '98/R/B/W/T' }, { id: '09L', hdg: 93, lengthFt: 11245, widthFt: 150, elev: 675, ils: '110.50 MHz', cat: 'CAT I', pcn: '98/R/B/W/T' }, { id: '28R', hdg: 273, lengthFt: 10801, widthFt: 150, elev: 670, ils: '111.30 MHz', cat: 'CAT IIIB', pcn: '95/R/B/W/T' }] },
+      { icao: 'KDFW', name: 'Dallas/Fort Worth Intl', coords: "32°53.8'N 097°02.3'W", magVar: '3°E', transAlt: '18,000 ft / FL180', elevFt: 607, atis: '123.77', ground: '121.65', tower: '126.55', approach: '124.30', defaultWx: { wdir: 180, wspd: 15, oat: 25, qnh: 1015 }, runways: [{ id: '18R', hdg: 176, lengthFt: 13401, widthFt: 200, elev: 607, ils: '111.90 MHz', cat: 'CAT IIIB', pcn: '105/R/B/W/T' }, { id: '36L', hdg: 356, lengthFt: 13401, widthFt: 200, elev: 562, ils: '110.55 MHz', cat: 'CAT I', pcn: '105/R/B/W/T' }, { id: '17C', hdg: 176, lengthFt: 13401, widthFt: 150, elev: 598, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '105/R/B/W/T' }, { id: '35C', hdg: 356, lengthFt: 13401, widthFt: 150, elev: 554, ils: '111.35 MHz', cat: 'CAT IIIB', pcn: '105/R/B/W/T' }] },
+      { icao: 'KDEN', name: 'Denver International', coords: "39°51.7'N 104°40.4'W", magVar: '8°E', transAlt: '18,000 ft / FL180', elevFt: 5434, atis: '125.60', ground: '121.85', tower: '132.35', approach: '120.35', defaultWx: { wdir: 340, wspd: 15, oat: 18, qnh: 1016 }, runways: [{ id: '16R', hdg: 171, lengthFt: 16000, widthFt: 200, elev: 5355, ils: '111.55 MHz', cat: 'CAT IIIB', pcn: '110/R/B/W/T' }, { id: '34L', hdg: 351, lengthFt: 16000, widthFt: 200, elev: 5350, ils: '111.55 MHz', cat: 'CAT I', pcn: '110/R/B/W/T' }, { id: '08', hdg: 81, lengthFt: 12000, widthFt: 150, elev: 5431, ils: '111.10 MHz', cat: 'CAT I', pcn: '95/R/B/W/T' }, { id: '25', hdg: 261, lengthFt: 12000, widthFt: 150, elev: 5434, ils: '110.15 MHz', cat: 'CAT I', pcn: '95/R/B/W/T' }] },
+      { icao: 'EHAM', name: 'Amsterdam Schiphol', coords: "52°18.5'N 004°45.8'E", magVar: '2°E', transAlt: '3,000 ft / FL045', elevFt: -11, atis: '122.20', ground: '121.80', tower: '119.22', approach: '119.05', defaultWx: { wdir: 240, wspd: 17, oat: 14, qnh: 1015 }, runways: [{ id: '18R', hdg: 183, lengthFt: 12467, widthFt: 197, elev: -11, ils: '110.10 MHz', cat: 'CAT IIIB', pcn: '95/F/B/W/T' }, { id: '36L', hdg: 3, lengthFt: 12467, widthFt: 197, elev: -11, ils: 'NO ILS (DEP)', cat: 'DEP ONLY', pcn: '95/F/B/W/T' }, { id: '06', hdg: 58, lengthFt: 11483, widthFt: 148, elev: -11, ils: '110.55 MHz', cat: 'CAT IIIB', pcn: '92/F/B/W/T' }, { id: '24', hdg: 238, lengthFt: 11483, widthFt: 148, elev: -11, ils: 'NO ILS (DEP)', cat: 'DEP ONLY', pcn: '92/F/B/W/T' }, { id: '18C', hdg: 183, lengthFt: 10827, widthFt: 148, elev: -11, ils: '109.50 MHz', cat: 'CAT IIIB', pcn: '90/F/B/W/T' }] },
+      { icao: 'LTFM', name: 'Istanbul Airport', coords: "41°16.5'N 028°45.1'E", magVar: '6°E', transAlt: '10,000 ft / FL115', elevFt: 325, atis: '128.20', ground: '121.75', tower: '118.10', approach: '120.40', defaultWx: { wdir: 30, wspd: 14, oat: 19, qnh: 1015 }, runways: [{ id: '34L', hdg: 348, lengthFt: 13451, widthFt: 197, elev: 325, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '105/F/B/W/T' }, { id: '16R', hdg: 168, lengthFt: 13451, widthFt: 197, elev: 295, ils: '111.50 MHz', cat: 'CAT IIIB', pcn: '105/F/B/W/T' }, { id: '35R', hdg: 348, lengthFt: 12303, widthFt: 197, elev: 318, ils: '109.70 MHz', cat: 'CAT IIIB', pcn: '100/F/B/W/T' }, { id: '17L', hdg: 168, lengthFt: 12303, widthFt: 197, elev: 290, ils: '108.90 MHz', cat: 'CAT IIIB', pcn: '100/F/B/W/T' }] },
+      { icao: 'LEMD', name: 'Madrid Adolfo Suárez Barajas', coords: "40°28.3'N 003°33.7'W", magVar: '0°W', transAlt: '13,000 ft / FL145', elevFt: 2000, atis: '118.25', ground: '121.70', tower: '118.15', approach: '127.50', defaultWx: { wdir: 320, wspd: 13, oat: 21, qnh: 1016 }, runways: [{ id: '32R', hdg: 324, lengthFt: 13694, widthFt: 197, elev: 1965, ils: '110.70 MHz', cat: 'CAT IIIB', pcn: '98/R/B/W/T' }, { id: '18R', hdg: 182, lengthFt: 14268, widthFt: 197, elev: 2000, ils: '111.50 MHz', cat: 'CAT IIIB', pcn: '98/R/B/W/T' }, { id: '32L', hdg: 324, lengthFt: 13084, widthFt: 197, elev: 1950, ils: '109.10 MHz', cat: 'CAT IIIB', pcn: '95/R/B/W/T' }, { id: '18L', hdg: 182, lengthFt: 11483, widthFt: 197, elev: 1990, ils: '109.90 MHz', cat: 'CAT IIIB', pcn: '95/R/B/W/T' }] },
+      { icao: 'ZBAA', name: 'Beijing Capital International', coords: "40°04.8'N 116°35.1'E", magVar: '7°W', transAlt: '9,850 ft / FL118', elevFt: 116, atis: '127.60', ground: '121.75', tower: '118.50', approach: '119.70', defaultWx: { wdir: 330, wspd: 12, oat: 16, qnh: 1018 }, runways: [{ id: '36R', hdg: 359, lengthFt: 12467, widthFt: 197, elev: 116, ils: '111.70 MHz', cat: 'CAT IIIA', pcn: '100/R/B/W/T' }, { id: '18L', hdg: 179, lengthFt: 12467, widthFt: 197, elev: 98, ils: '109.30 MHz', cat: 'CAT II', pcn: '100/R/B/W/T' }, { id: '01', hdg: 359, lengthFt: 12467, widthFt: 197, elev: 114, ils: '110.30 MHz', cat: 'CAT IIIA', pcn: '100/R/B/W/T' }, { id: '19', hdg: 179, lengthFt: 12467, widthFt: 197, elev: 96, ils: '108.90 MHz', cat: 'CAT II', pcn: '100/R/B/W/T' }] },
+      { icao: 'ZSPD', name: 'Shanghai Pudong International', coords: "31°08.6'N 121°48.3'E", magVar: '6°W', transAlt: '9,850 ft / FL118', elevFt: 13, atis: '127.85', ground: '121.65', tower: '118.80', approach: '120.30', defaultWx: { wdir: 60, wspd: 13, oat: 20, qnh: 1016 }, runways: [{ id: '34L', hdg: 348, lengthFt: 12467, widthFt: 197, elev: 13, ils: '110.90 MHz', cat: 'CAT IIIA', pcn: '105/R/B/W/T' }, { id: '16R', hdg: 168, lengthFt: 12467, widthFt: 197, elev: 11, ils: '109.50 MHz', cat: 'CAT II', pcn: '105/R/B/W/T' }, { id: '35R', hdg: 348, lengthFt: 13123, widthFt: 197, elev: 13, ils: '111.30 MHz', cat: 'CAT IIIA', pcn: '105/R/B/W/T' }, { id: '17L', hdg: 168, lengthFt: 13123, widthFt: 197, elev: 11, ils: '108.70 MHz', cat: 'CAT II', pcn: '105/R/B/W/T' }] },
+      { icao: 'YMML', name: 'Melbourne Tullamarine', coords: "37°40.4'S 144°50.6'E", magVar: '11°E', transAlt: '10,000 ft / FL110', elevFt: 434, atis: '132.70', ground: '121.70', tower: '120.50', approach: '124.20', defaultWx: { wdir: 190, wspd: 16, oat: 20, qnh: 1015 }, runways: [{ id: '16', hdg: 161, lengthFt: 11998, widthFt: 148, elev: 434, ils: '109.70 MHz', cat: 'CAT IIIB', pcn: '90/F/B/W/T' }, { id: '34', hdg: 341, lengthFt: 11998, widthFt: 148, elev: 332, ils: '109.30 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }, { id: '27', hdg: 266, lengthFt: 7500, widthFt: 148, elev: 410, ils: '111.30 MHz', cat: 'CAT I', pcn: '82/F/B/W/T' }, { id: '09', hdg: 86, lengthFt: 7500, widthFt: 148, elev: 395, ils: 'VOR/DME', cat: 'NPA', pcn: '82/F/B/W/T' }] },
+      { icao: 'OMAA', name: 'Abu Dhabi Zayed International', coords: "24°26.0'N 054°39.1'E", magVar: '2°E', transAlt: '13,000 ft / FL150', elevFt: 88, atis: '125.10', ground: '121.95', tower: '119.20', approach: '124.40', defaultWx: { wdir: 310, wspd: 13, oat: 35, qnh: 1009 }, runways: [{ id: '31L', hdg: 311, lengthFt: 13451, widthFt: 197, elev: 88, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '100/F/B/W/T' }, { id: '13R', hdg: 131, lengthFt: 13451, widthFt: 197, elev: 65, ils: '109.10 MHz', cat: 'CAT IIIB', pcn: '100/F/B/W/T' }, { id: '31R', hdg: 311, lengthFt: 13451, widthFt: 197, elev: 85, ils: '111.50 MHz', cat: 'CAT IIIB', pcn: '100/F/B/W/T' }, { id: '13L', hdg: 131, lengthFt: 13451, widthFt: 197, elev: 62, ils: '108.50 MHz', cat: 'CAT IIIB', pcn: '100/F/B/W/T' }] },
+      { icao: 'OEJN', name: 'Jeddah King Abdulaziz Intl', coords: "21°40.8'N 039°09.4'E", magVar: '3°E', transAlt: '13,000 ft / FL150', elevFt: 48, atis: '127.00', ground: '121.90', tower: '118.70', approach: '124.00', defaultWx: { wdir: 330, wspd: 14, oat: 33, qnh: 1010 }, runways: [{ id: '34C', hdg: 342, lengthFt: 13123, widthFt: 197, elev: 48, ils: '110.90 MHz', cat: 'CAT II', pcn: '98/F/B/W/T' }, { id: '16C', hdg: 162, lengthFt: 13123, widthFt: 197, elev: 32, ils: '109.70 MHz', cat: 'CAT I', pcn: '98/F/B/W/T' }, { id: '34L', hdg: 342, lengthFt: 12467, widthFt: 197, elev: 45, ils: '111.30 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '16R', hdg: 162, lengthFt: 12467, widthFt: 197, elev: 30, ils: '108.90 MHz', cat: 'CAT I', pcn: '95/F/B/W/T' }] },
+      { icao: 'OERK', name: 'Riyadh King Khalid Intl', coords: "24°57.5'N 046°41.9'E", magVar: '3°E', transAlt: '13,000 ft / FL150', elevFt: 2049, atis: '126.00', ground: '121.80', tower: '118.10', approach: '124.80', defaultWx: { wdir: 350, wspd: 12, oat: 34, qnh: 1011 }, runways: [{ id: '33L', hdg: 331, lengthFt: 13796, widthFt: 197, elev: 2049, ils: '109.50 MHz', cat: 'CAT IIIB', pcn: '100/F/B/W/T' }, { id: '15R', hdg: 151, lengthFt: 13796, widthFt: 197, elev: 1985, ils: '110.70 MHz', cat: 'CAT I', pcn: '100/F/B/W/T' }, { id: '33R', hdg: 331, lengthFt: 13796, widthFt: 197, elev: 2040, ils: '111.10 MHz', cat: 'CAT IIIB', pcn: '100/F/B/W/T' }, { id: '15L', hdg: 151, lengthFt: 13796, widthFt: 197, elev: 1980, ils: '108.70 MHz', cat: 'CAT I', pcn: '100/F/B/W/T' }] },
+      { icao: 'VOMM', name: 'Chennai International', coords: "12°59.6'N 080°10.8'E", magVar: '1°W', transAlt: '4,500 ft / FL150', elevFt: 52, atis: '126.20', ground: '121.90', tower: '118.10', approach: '127.90', defaultWx: { wdir: 70, wspd: 12, oat: 31, qnh: 1011 }, runways: [{ id: '07', hdg: 71, lengthFt: 12001, widthFt: 150, elev: 52, ils: '110.30 MHz', cat: 'CAT I', pcn: '85/F/B/W/T' }, { id: '25', hdg: 251, lengthFt: 12001, widthFt: 150, elev: 35, ils: '109.50 MHz', cat: 'CAT I', pcn: '85/F/B/W/T' }, { id: '12', hdg: 122, lengthFt: 6841, widthFt: 150, elev: 48, ils: 'VOR/DME', cat: 'NPA', pcn: '68/F/B/W/T' }] },
+      { icao: 'VECC', name: 'Kolkata Netaji Subhas Chandra Bose', coords: "22°39.3'N 088°26.8'E", magVar: '0°W', transAlt: '4,500 ft / FL150', elevFt: 16, atis: '126.40', ground: '121.90', tower: '118.10', approach: '127.90', defaultWx: { wdir: 190, wspd: 11, oat: 30, qnh: 1010 }, runways: [{ id: '19L', hdg: 191, lengthFt: 11900, widthFt: 150, elev: 16, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '88/F/B/W/T' }, { id: '01R', hdg: 11, lengthFt: 11900, widthFt: 150, elev: 14, ils: '109.90 MHz', cat: 'CAT I', pcn: '88/F/B/W/T' }, { id: '19R', hdg: 191, lengthFt: 9314, widthFt: 150, elev: 16, ils: '109.10 MHz', cat: 'CAT I', pcn: '75/F/B/W/T' }] },
+      { icao: 'VOHS', name: 'Hyderabad Rajiv Gandhi Intl', coords: "17°14.4'N 078°25.7'E", magVar: '1°W', transAlt: '6,000 ft / FL150', elevFt: 2024, atis: '126.25', ground: '121.85', tower: '118.45', approach: '120.25', defaultWx: { wdir: 270, wspd: 12, oat: 29, qnh: 1012 }, runways: [{ id: '27R', hdg: 271, lengthFt: 13976, widthFt: 197, elev: 2024, ils: '110.90 MHz', cat: 'CAT I', pcn: '95/F/B/W/T' }, { id: '09L', hdg: 91, lengthFt: 13976, widthFt: 197, elev: 1995, ils: '109.30 MHz', cat: 'CAT I', pcn: '95/F/B/W/T' }, { id: '27L', hdg: 271, lengthFt: 12162, widthFt: 148, elev: 2020, ils: '111.50 MHz', cat: 'CAT I', pcn: '88/F/B/W/T' }] },
+      { icao: 'WMKK', name: 'Kuala Lumpur International', coords: "02°44.7'N 101°42.6'E", magVar: '0°E', transAlt: '11,000 ft / FL130', elevFt: 69, atis: '126.45', ground: '121.65', tower: '118.50', approach: '119.45', defaultWx: { wdir: 220, wspd: 10, oat: 31, qnh: 1010 }, runways: [{ id: '32R', hdg: 325, lengthFt: 13123, widthFt: 197, elev: 69, ils: '110.70 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '14L', hdg: 145, lengthFt: 13123, widthFt: 197, elev: 54, ils: '111.90 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '32L', hdg: 325, lengthFt: 13530, widthFt: 197, elev: 65, ils: '109.10 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '14R', hdg: 145, lengthFt: 13530, widthFt: 197, elev: 52, ils: '108.50 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }] },
+      { icao: 'WIII', name: 'Jakarta Soekarno-Hatta Intl', coords: "06°07.5'S 106°39.3'E", magVar: '1°E', transAlt: '11,000 ft / FL130', elevFt: 34, atis: '126.85', ground: '121.75', tower: '118.20', approach: '119.75', defaultWx: { wdir: 250, wspd: 11, oat: 31, qnh: 1010 }, runways: [{ id: '25R', hdg: 249, lengthFt: 12008, widthFt: 197, elev: 34, ils: '110.50 MHz', cat: 'CAT I', pcn: '92/F/B/W/T' }, { id: '07L', hdg: 69, lengthFt: 12008, widthFt: 197, elev: 28, ils: '111.30 MHz', cat: 'CAT I', pcn: '92/F/B/W/T' }, { id: '25L', hdg: 249, lengthFt: 11811, widthFt: 197, elev: 32, ils: '109.70 MHz', cat: 'CAT I', pcn: '92/F/B/W/T' }] },
+      { icao: 'SBGR', name: 'São Paulo/Guarulhos Intl', coords: "23°26.1'S 046°28.4'W", magVar: '21°W', transAlt: '8,000 ft / FL100', elevFt: 2461, atis: '127.75', ground: '121.70', tower: '118.40', approach: '119.80', defaultWx: { wdir: 140, wspd: 12, oat: 24, qnh: 1016 }, runways: [{ id: '09L', hdg: 93, lengthFt: 12139, widthFt: 148, elev: 2461, ils: '110.70 MHz', cat: 'CAT IIIA', pcn: '90/F/B/W/T' }, { id: '27R', hdg: 273, lengthFt: 12139, widthFt: 148, elev: 2445, ils: '109.30 MHz', cat: 'CAT I', pcn: '90/F/B/W/T' }, { id: '09R', hdg: 93, lengthFt: 9843, widthFt: 148, elev: 2458, ils: '111.50 MHz', cat: 'CAT I', pcn: '85/F/B/W/T' }] },
+      { icao: 'SCEL', name: 'Santiago Arturo Merino Benítez', coords: "33°23.6'S 070°47.1'W", magVar: '1°E', transAlt: '16,000 ft / FL180', elevFt: 1555, atis: '132.10', ground: '121.90', tower: '118.10', approach: '119.70', defaultWx: { wdir: 180, wspd: 14, oat: 22, qnh: 1015 }, runways: [{ id: '17L', hdg: 174, lengthFt: 12467, widthFt: 148, elev: 1555, ils: '110.30 MHz', cat: 'CAT IIIB', pcn: '92/R/B/W/T' }, { id: '35R', hdg: 354, lengthFt: 12467, widthFt: 148, elev: 1525, ils: '109.50 MHz', cat: 'CAT I', pcn: '92/R/B/W/T' }, { id: '17R', hdg: 174, lengthFt: 13123, widthFt: 148, elev: 1550, ils: '111.70 MHz', cat: 'CAT IIIB', pcn: '95/R/B/W/T' }] },
+      { icao: 'FAOR', name: 'Johannesburg O.R. Tambo Intl', coords: "26°08.3'S 028°14.8'E", magVar: '19°W', transAlt: '9,000 ft / FL110', elevFt: 5558, atis: '126.20', ground: '121.90', tower: '118.10', approach: '124.50', defaultWx: { wdir: 30, wspd: 13, oat: 23, qnh: 1018 }, runways: [{ id: '03L', hdg: 32, lengthFt: 14495, widthFt: 197, elev: 5558, ils: '109.10 MHz', cat: 'CAT II', pcn: '95/F/B/W/T' }, { id: '21R', hdg: 212, lengthFt: 14495, widthFt: 197, elev: 5480, ils: '110.30 MHz', cat: 'CAT I', pcn: '95/F/B/W/T' }, { id: '03R', hdg: 32, lengthFt: 11155, widthFt: 197, elev: 5545, ils: '111.50 MHz', cat: 'CAT II', pcn: '90/F/B/W/T' }] },
+      { icao: 'HECA', name: 'Cairo International', coords: "30°07.3'N 031°24.3'E", magVar: '4°E', transAlt: '11,000 ft / FL130', elevFt: 382, atis: '127.60', ground: '121.90', tower: '118.10', approach: '119.55', defaultWx: { wdir: 340, wspd: 14, oat: 28, qnh: 1013 }, runways: [{ id: '05C', hdg: 51, lengthFt: 13120, widthFt: 197, elev: 382, ils: '109.50 MHz', cat: 'CAT II', pcn: '92/F/B/W/T' }, { id: '23C', hdg: 231, lengthFt: 13120, widthFt: 197, elev: 315, ils: '110.70 MHz', cat: 'CAT I', pcn: '92/F/B/W/T' }, { id: '05R', hdg: 51, lengthFt: 13120, widthFt: 197, elev: 375, ils: '111.30 MHz', cat: 'CAT II', pcn: '92/F/B/W/T' }] },
+      { icao: 'LOWI', name: 'Innsbruck Kranebitten (Alps)', coords: "47°15.6'N 011°20.6'E", magVar: '3°E', transAlt: '11,000 ft / FL130', elevFt: 1907, atis: '126.02', ground: '121.70', tower: '120.10', approach: '119.27', defaultWx: { wdir: 260, wspd: 12, oat: 12, qnh: 1018 }, runways: [{ id: '26', hdg: 256, lengthFt: 6562, widthFt: 148, elev: 1907, ils: '111.10 MHz', cat: 'LOC/DME 3.8°', pcn: '65/F/B/W/T' }, { id: '08', hdg: 76, lengthFt: 6562, widthFt: 148, elev: 1894, ils: '109.70 MHz', cat: 'LOC/CIRCLE', pcn: '65/F/B/W/T' }] },
+      { icao: 'LSZH', name: 'Zurich Airport', coords: "47°27.9'N 008°32.9'E", magVar: '2°E', transAlt: '7,000 ft / FL080', elevFt: 1417, atis: '128.52', ground: '121.90', tower: '118.10', approach: '120.75', defaultWx: { wdir: 280, wspd: 13, oat: 14, qnh: 1017 }, runways: [{ id: '14', hdg: 136, lengthFt: 10827, widthFt: 197, elev: 1417, ils: '108.30 MHz', cat: 'CAT IIIB', pcn: '90/R/B/W/T' }, { id: '16', hdg: 155, lengthFt: 12139, widthFt: 197, elev: 1416, ils: '110.50 MHz', cat: 'CAT IIIB', pcn: '92/R/B/W/T' }, { id: '28', hdg: 275, lengthFt: 8202, widthFt: 197, elev: 1410, ils: '109.75 MHz', cat: 'CAT I', pcn: '85/R/B/W/T' }] },
+      { icao: 'TNCM', name: 'St. Maarten Princess Juliana', coords: "18°02.4'N 063°06.5'W", magVar: '14°W', transAlt: '6,000 ft / FL070', elevFt: 13, atis: '128.45', ground: '121.90', tower: '118.70', approach: '128.95', defaultWx: { wdir: 95, wspd: 15, oat: 29, qnh: 1014 }, runways: [{ id: '10', hdg: 96, lengthFt: 7546, widthFt: 148, elev: 13, ils: 'RNAV/VOR', cat: 'BEACH APP', pcn: '72/F/B/W/T' }, { id: '28', hdg: 276, lengthFt: 7546, widthFt: 148, elev: 12, ils: 'VISUAL', cat: 'HILL DEP', pcn: '72/F/B/W/T' }] },
+      { icao: 'EGLC', name: 'London City Airport (Steep)', coords: "51°30.3'N 000°03.3'E", magVar: '0°W', transAlt: '6,000 ft / FL070', elevFt: 19, atis: '136.35', ground: '121.82', tower: '118.07', approach: '132.70', defaultWx: { wdir: 260, wspd: 14, oat: 14, qnh: 1016 }, runways: [{ id: '27', hdg: 272, lengthFt: 4948, widthFt: 98, elev: 19, ils: '111.15 MHz', cat: 'CAT I 5.5°', pcn: '55/F/B/W/T' }, { id: '09', hdg: 92, lengthFt: 4948, widthFt: 98, elev: 17, ils: '111.15 MHz', cat: 'CAT I 5.5°', pcn: '55/F/B/W/T' }] },
+      { icao: 'VNKT', name: 'Kathmandu Tribhuvan Intl', coords: "27°41.8'N 085°21.5'E", magVar: '0°W', transAlt: '13,500 ft / FL150', elevFt: 4390, atis: '127.00', ground: '121.90', tower: '118.10', approach: '120.60', defaultWx: { wdir: 210, wspd: 10, oat: 22, qnh: 1014 }, runways: [{ id: '02', hdg: 22, lengthFt: 10991, widthFt: 150, elev: 4390, ils: 'RNAV/VOR', cat: 'VALLEY APP', pcn: '78/F/B/W/T' }, { id: '20', hdg: 202, lengthFt: 10991, widthFt: 150, elev: 4315, ils: 'VISUAL', cat: 'VALLEY DEP', pcn: '78/F/B/W/T' }] },
+      { icao: 'PHNL', name: 'Honolulu Daniel K. Inouye Intl', coords: "21°19.1'N 157°55.3'W", magVar: '10°E', transAlt: '18,000 ft / FL180', elevFt: 13, atis: '127.90', ground: '121.90', tower: '118.10', approach: '118.30', defaultWx: { wdir: 60, wspd: 16, oat: 28, qnh: 1015 }, runways: [{ id: '08R', hdg: 79, lengthFt: 12000, widthFt: 200, elev: 13, ils: '110.50 MHz', cat: 'REEF RWY', pcn: '95/R/B/W/T' }, { id: '08L', hdg: 79, lengthFt: 12312, widthFt: 150, elev: 13, ils: '111.70 MHz', cat: 'CAT I', pcn: '95/R/B/W/T' }, { id: '04R', hdg: 43, lengthFt: 9000, widthFt: 150, elev: 12, ils: '109.10 MHz', cat: 'CAT I', pcn: '88/R/B/W/T' }] },
       { icao: 'CUSTOM', name: 'Custom Airport / Strip', coords: "00°00.0'N 000°00.0'E", magVar: '0°E', transAlt: '10,000 ft / FL110', elevFt: 500, atis: '122.80', ground: '121.60', tower: '122.80', approach: '124.00', defaultWx: { wdir: 270, wspd: 10, oat: 20, qnh: 1013 }, runways: [{ id: 'CUSTOM', hdg: 270, lengthFt: 10500, widthFt: 150, elev: 500, ils: 'VISUAL', cat: 'VFR', pcn: '60/F/B/W/T' }] }
     ];
 
@@ -2505,7 +2572,221 @@
         stars: [
           { name: 'AA 1A', rwy: '23L', route: 'AA → IAF → ILS23L', notes: 'Primary' }
         ]
-      }
+      },
+      KATL: {
+        approaches: [
+          { rwy: '26R', type: 'ILS Z', freq: '110.10', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '271°', missed: 'Climb to 3000, right turn to ATL VOR' },
+          { rwy: '27L', type: 'ILS Z', freq: '108.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '271°', missed: 'Climb to 3000, left turn to ATL VOR' }
+        ],
+        sids: [{ name: 'NASSA 2', rwy: '26R', route: 'RW26R → NASSA → J40', notes: 'Northbound / East Coast departures' }],
+        stars: [{ name: 'JJEDI 3', rwy: '26R', route: 'JJEDI → IAF → ILS26R', notes: 'Primary arrival from west' }]
+      },
+      KORD: {
+        approaches: [
+          { rwy: '28C', type: 'ILS Z', freq: '108.95', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '273°', missed: 'Climb to 3000, proceed to ORD' },
+          { rwy: '10C', type: 'ILS Z', freq: '111.10', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '093°', missed: 'Climb to 3000, proceed to ORD' }
+        ],
+        sids: [{ name: 'OHARE 7', rwy: '28C', route: 'RW28C → ORD → DCT', notes: 'Radar vectors departure' }],
+        stars: [{ name: 'WATSN 4', rwy: '28C', route: 'WATSN → IAF → ILS28C', notes: 'Primary arrival from east' }]
+      },
+      KDFW: {
+        approaches: [
+          { rwy: '18R', type: 'ILS Z', freq: '111.90', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '176°', missed: 'Climb to 3000, proceed to TTT' },
+          { rwy: '17C', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '176°', missed: 'Climb to 3000, proceed to TTT' }
+        ],
+        sids: [{ name: 'TEXOMA 5', rwy: '18R', route: 'RW18R → TTT → J25', notes: 'Northbound departure' }],
+        stars: [{ name: 'VKTRY 2', rwy: '18R', route: 'VKTRY → IAF → ILS18R', notes: 'Primary arrival' }]
+      },
+      KDEN: {
+        approaches: [
+          { rwy: '16R', type: 'ILS Z', freq: '111.55', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '600 RVR', course: '171°', missed: 'Climb to 8000, proceed to DEN' },
+          { rwy: '08', type: 'ILS Z', freq: '111.10', cat: 'CAT I', gs: '3.00°', da: '5631 ft', vis: '1/2 SM', course: '081°', missed: 'Climb to 8000, proceed to DEN' }
+        ],
+        sids: [{ name: 'ROCKIES 5', rwy: '16R', route: 'RW16R → DEN → J146', notes: 'Westbound mountain departure' }],
+        stars: [{ name: 'AALLE 3', rwy: '16R', route: 'AALLE → IAF → ILS16R', notes: 'Primary arrival' }]
+      },
+      EHAM: {
+        approaches: [
+          { rwy: '18R', type: 'ILS Z', freq: '110.10', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '183°', missed: 'Climb to 2000, right turn to SPL' },
+          { rwy: '06', type: 'ILS Z', freq: '110.55', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '058°', missed: 'Climb to 2000, left turn to SPL' }
+        ],
+        sids: [{ name: 'ANDIK 2S', rwy: '36L', route: 'RW36L → ANDIK → UL602', notes: 'North / Transatlantic' }],
+        stars: [{ name: 'ARTIP 1A', rwy: '18R', route: 'ARTIP → IAF → ILS18R', notes: 'Primary Polderbaan arrival' }]
+      },
+      LTFM: {
+        approaches: [
+          { rwy: '34L', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '348°', missed: 'Climb to 3500, left to IST' },
+          { rwy: '35R', type: 'ILS Z', freq: '109.70', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '348°', missed: 'Climb to 3500, right to IST' }
+        ],
+        sids: [{ name: 'VADEN 1A', rwy: '34L', route: 'RW34L → VADEN → UL607', notes: 'Westbound Europe departures' }],
+        stars: [{ name: 'RIVET 1A', rwy: '34L', route: 'RIVET → IAF → ILS34L', notes: 'Primary arrival' }]
+      },
+      LEMD: {
+        approaches: [
+          { rwy: '32R', type: 'ILS Z', freq: '110.70', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '324°', missed: 'Climb to 4500, right to RBO' },
+          { rwy: '18R', type: 'ILS Z', freq: '111.50', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '182°', missed: 'Climb to 4500, left to TLD' }
+        ],
+        sids: [{ name: 'RBO 2N', rwy: '36L', route: 'RW36L → RBO → UN867', notes: 'Northbound Europe' }],
+        stars: [{ name: 'TLD 1A', rwy: '32R', route: 'TLD → IAF → ILS32R', notes: 'Primary arrival' }]
+      },
+      ZBAA: {
+        approaches: [
+          { rwy: '36R', type: 'ILS Z', freq: '111.70', cat: 'CAT IIIA', gs: '3.00°', da: 'DH 50', vis: '200 m', course: '359°', missed: 'Climb to 3000, right to PEK' },
+          { rwy: '01', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIA', gs: '3.00°', da: 'DH 50', vis: '200 m', course: '359°', missed: 'Climb to 3000, right to PEK' }
+        ],
+        sids: [{ name: 'BOTPU 1A', rwy: '36R', route: 'RW36R → BOTPU → A575', notes: 'North / Polar departures' }],
+        stars: [{ name: 'KM 1A', rwy: '36R', route: 'KM → IAF → ILS36R', notes: 'Primary arrival' }]
+      },
+      ZSPD: {
+        approaches: [
+          { rwy: '34L', type: 'ILS Z', freq: '110.90', cat: 'CAT IIIA', gs: '3.00°', da: 'DH 50', vis: '200 m', course: '348°', missed: 'Climb to 3000, left to PUD' },
+          { rwy: '35R', type: 'ILS Z', freq: '111.30', cat: 'CAT IIIA', gs: '3.00°', da: 'DH 50', vis: '200 m', course: '348°', missed: 'Climb to 3000, right to PUD' }
+        ],
+        sids: [{ name: 'LAMEN 1A', rwy: '34L', route: 'RW34L → LAMEN → A593', notes: 'Eastbound Pacific / Japan' }],
+        stars: [{ name: 'DUMET 1A', rwy: '34L', route: 'DUMET → IAF → ILS34L', notes: 'Primary arrival' }]
+      },
+      YMML: {
+        approaches: [
+          { rwy: '16', type: 'ILS Z', freq: '109.70', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '161°', missed: 'Climb to 3000, proceed to ML' },
+          { rwy: '34', type: 'ILS Z', freq: '109.30', cat: 'CAT I', gs: '3.00°', da: '532 ft', vis: '550 m', course: '341°', missed: 'Climb to 3000, proceed to ML' }
+        ],
+        sids: [{ name: 'DOSEL 1', rwy: '16', route: 'RW16 → DOSEL → H129', notes: 'Northbound Sydney trunk' }],
+        stars: [{ name: 'LIZZI 9A', rwy: '16', route: 'LIZZI → IAF → ILS16', notes: 'Primary arrival from Sydney' }]
+      },
+      OMAA: {
+        approaches: [
+          { rwy: '31L', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '311°', missed: 'Climb to 3000, left to ADV' },
+          { rwy: '13R', type: 'ILS Z', freq: '109.10', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '131°', missed: 'Climb to 3000, right to ADV' }
+        ],
+        sids: [{ name: 'KANIP 1A', rwy: '31L', route: 'RW31L → KANIP → P574', notes: 'Eastbound India / Asia' }],
+        stars: [{ name: 'VAXIM 1A', rwy: '31L', route: 'VAXIM → IAF → ILS31L', notes: 'Primary arrival' }]
+      },
+      OEJN: {
+        approaches: [
+          { rwy: '34C', type: 'ILS Z', freq: '110.90', cat: 'CAT II', gs: '3.00°', da: '148 ft', vis: '300 m', course: '342°', missed: 'Climb to 3000, left to JD' }
+        ],
+        sids: [{ name: 'JD 1A', rwy: '34C', route: 'RW34C → JD → N318', notes: 'Northbound / Europe' }],
+        stars: [{ name: 'JD 1A', rwy: '34C', route: 'JD → IAF → ILS34C', notes: 'Primary arrival' }]
+      },
+      OERK: {
+        approaches: [
+          { rwy: '33L', type: 'ILS Z', freq: '109.50', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '331°', missed: 'Climb to 4000, left to KIA' }
+        ],
+        sids: [{ name: 'KIA 1A', rwy: '33L', route: 'RW33L → KIA → N563', notes: 'Standard departure' }],
+        stars: [{ name: 'KIA 1A', rwy: '33L', route: 'KIA → IAF → ILS33L', notes: 'Primary arrival' }]
+      },
+      VOMM: {
+        approaches: [
+          { rwy: '07', type: 'ILS Z', freq: '110.30', cat: 'CAT I', gs: '3.00°', da: '252 ft', vis: '550 m', course: '071°', missed: 'Climb to 3000, left to MMV' },
+          { rwy: '25', type: 'ILS Z', freq: '109.50', cat: 'CAT I', gs: '3.00°', da: '235 ft', vis: '550 m', course: '251°', missed: 'Climb to 3000, right to MMV' }
+        ],
+        sids: [{ name: 'MMV 1A', rwy: '07', route: 'RW07 → MMV → P762', notes: 'Eastbound SE Asia' }],
+        stars: [{ name: 'MMV 1A', rwy: '07', route: 'MMV → IAF → ILS07', notes: 'Primary arrival' }]
+      },
+      VECC: {
+        approaches: [
+          { rwy: '19L', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '191°', missed: 'Climb to 3000, left to CEA' }
+        ],
+        sids: [{ name: 'CEA 1A', rwy: '19L', route: 'RW19L → CEA → P628', notes: 'Southeast Asia departures' }],
+        stars: [{ name: 'CEA 1A', rwy: '19L', route: 'CEA → IAF → ILS19L', notes: 'Primary arrival' }]
+      },
+      VOHS: {
+        approaches: [
+          { rwy: '27R', type: 'ILS Z', freq: '110.90', cat: 'CAT I', gs: '3.00°', da: '2224 ft', vis: '550 m', course: '271°', missed: 'Climb to 4500, left to HIA' },
+          { rwy: '09L', type: 'ILS Z', freq: '109.30', cat: 'CAT I', gs: '3.00°', da: '2195 ft', vis: '550 m', course: '091°', missed: 'Climb to 4500, right to HIA' }
+        ],
+        sids: [{ name: 'HIA 1A', rwy: '27R', route: 'RW27R → HIA → W19', notes: 'West / Mumbai / Gulf' }],
+        stars: [{ name: 'HIA 1A', rwy: '27R', route: 'HIA → IAF → ILS27R', notes: 'Primary arrival' }]
+      },
+      WMKK: {
+        approaches: [
+          { rwy: '32R', type: 'ILS Z', freq: '110.70', cat: 'CAT II', gs: '3.00°', da: '169 ft', vis: '300 m', course: '325°', missed: 'Climb to 3000, right to VBA' },
+          { rwy: '14L', type: 'ILS Z', freq: '111.90', cat: 'CAT II', gs: '3.00°', da: '154 ft', vis: '300 m', course: '145°', missed: 'Climb to 3000, left to VBA' }
+        ],
+        sids: [{ name: 'PIBOS 1A', rwy: '32R', route: 'RW32R → PIBOS → M754', notes: 'Northbound departures' }],
+        stars: [{ name: 'KIDOT 1A', rwy: '32R', route: 'KIDOT → IAF → ILS32R', notes: 'Primary arrival' }]
+      },
+      WIII: {
+        approaches: [
+          { rwy: '25R', type: 'ILS Z', freq: '110.50', cat: 'CAT I', gs: '3.00°', da: '234 ft', vis: '550 m', course: '249°', missed: 'Climb to 3000, right to CKG' }
+        ],
+        sids: [{ name: 'CKG 1A', rwy: '25R', route: 'RW25R → CKG → G580', notes: 'Northbound Singapore' }],
+        stars: [{ name: 'CKG 1A', rwy: '25R', route: 'CKG → IAF → ILS25R', notes: 'Primary arrival' }]
+      },
+      SBGR: {
+        approaches: [
+          { rwy: '09L', type: 'ILS Z', freq: '110.70', cat: 'CAT IIIA', gs: '3.00°', da: 'DH 50', vis: '200 m', course: '093°', missed: 'Climb to 5000, left to BCO' }
+        ],
+        sids: [{ name: 'BCO 1A', rwy: '09L', route: 'RW09L → BCO → UN857', notes: 'Northbound Europe / US' }],
+        stars: [{ name: 'BCO 1A', rwy: '09L', route: 'BCO → IAF → ILS09L', notes: 'Primary arrival' }]
+      },
+      SCEL: {
+        approaches: [
+          { rwy: '17L', type: 'ILS Z', freq: '110.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '174°', missed: 'Climb to 5000, right to AMB' }
+        ],
+        sids: [{ name: 'AMB 1A', rwy: '17L', route: 'RW17L → AMB → UL300', notes: 'Northbound Pacific / US' }],
+        stars: [{ name: 'AMB 1A', rwy: '17L', route: 'AMB → IAF → ILS17L', notes: 'Primary arrival' }]
+      },
+      FAOR: {
+        approaches: [
+          { rwy: '03L', type: 'ILS Z', freq: '109.10', cat: 'CAT II', gs: '3.00°', da: '5658 ft', vis: '300 m', course: '032°', missed: 'Climb to 7500, left to JSV' }
+        ],
+        sids: [{ name: 'JSV 1A', rwy: '03L', route: 'RW03L → JSV → UA405', notes: 'Northbound Europe / Middle East' }],
+        stars: [{ name: 'JSV 1A', rwy: '03L', route: 'JSV → IAF → ILS03L', notes: 'Primary arrival' }]
+      },
+      HECA: {
+        approaches: [
+          { rwy: '05C', type: 'ILS Z', freq: '109.50', cat: 'CAT II', gs: '3.00°', da: '482 ft', vis: '300 m', course: '051°', missed: 'Climb to 3000, left to CVO' }
+        ],
+        sids: [{ name: 'CVO 1A', rwy: '05C', route: 'RW05C → CVO → UL607', notes: 'Northbound Mediterranean / Europe' }],
+        stars: [{ name: 'CVO 1A', rwy: '05C', route: 'CVO → IAF → ILS05C', notes: 'Primary arrival' }]
+      },
+      LOWI: {
+        approaches: [
+          { rwy: '26', type: 'LOC/DME EAST', freq: '111.10', cat: '3.8° GP', gs: '3.80°', da: '3700 ft', vis: '5000 m', course: '255°', missed: 'Climb straight ahead to RTT NDB 9500 ft' },
+          { rwy: '08', type: 'CIRCLING 08', freq: '111.10', cat: 'VISUAL', gs: '3.80°', da: '3700 ft', vis: '5000 m', course: '076°', missed: 'Climb to 9500 ft toward RTT' }
+        ],
+        sids: [{ name: 'RTT 2J', rwy: '08', route: 'RW08 → RTT → UM726', notes: 'Steep valley climb departure' }],
+        stars: [{ name: 'RTT 1A', rwy: '26', route: 'RTT → INN → LOC26', notes: 'Famous Alps valley arrival' }]
+      },
+      LSZH: {
+        approaches: [
+          { rwy: '14', type: 'ILS Z', freq: '108.30', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '136°', missed: 'Climb to 5000, left to ZUE' },
+          { rwy: '16', type: 'ILS Z', freq: '110.50', cat: 'CAT IIIB', gs: '3.00°', da: 'DH 50', vis: '75 m', course: '155°', missed: 'Climb to 5000, right to WIL' }
+        ],
+        sids: [{ name: 'DEGES 2W', rwy: '28', route: 'RW28 → DEGES → UN871', notes: 'Standard departure' }],
+        stars: [{ name: 'RILAX 1A', rwy: '14', route: 'RILAX → IAF → ILS14', notes: 'Primary arrival' }]
+      },
+      TNCM: {
+        approaches: [
+          { rwy: '10', type: 'RNAV / VOR', freq: '113.00', cat: 'BEACH APP', gs: '3.00°', da: '420 ft', vis: '2400 m', course: '096°', missed: 'Immediate right turn climbing to 3000 ft to avoid hills' }
+        ],
+        sids: [{ name: 'PJM 1A', rwy: '10', route: 'RW10 → RIGHT TURN → PJM', notes: 'Immediate right turn after takeoff to clear terrain' }],
+        stars: [{ name: 'PJM 1A', rwy: '10', route: 'PJM → IAF → RWY10', notes: 'Maho Beach low approach' }]
+      },
+      EGLC: {
+        approaches: [
+          { rwy: '27', type: 'ILS Z (5.5°)', freq: '111.15', cat: 'STEEP APP', gs: '5.50°', da: '260 ft', vis: '800 m', course: '272°', missed: 'Climb to 3000, proceed to LCY' },
+          { rwy: '09', type: 'ILS Z (5.5°)', freq: '111.15', cat: 'STEEP APP', gs: '5.50°', da: '260 ft', vis: '800 m', course: '092°', missed: 'Climb to 3000, proceed to LCY' }
+        ],
+        sids: [{ name: 'CLN 1A', rwy: '27', route: 'RW27 → CLN → UL620', notes: 'Steep climb noise abatement' }],
+        stars: [{ name: 'JACKO 1A', rwy: '27', route: 'JACKO → IAF → ILS27', notes: '5.5° Steep Approach' }]
+      },
+      VNKT: {
+        approaches: [
+          { rwy: '02', type: 'RNP AR / VOR', freq: '113.20', cat: 'TERRAIN', gs: '3.00°', da: '5200 ft', vis: '3200 m', course: '022°', missed: 'Climb to 11500 ft in Kathmandu holding pattern' }
+        ],
+        sids: [{ name: 'KTM 1A', rwy: '20', route: 'RW20 → KTM → G348', notes: 'High terrain spiral climb' }],
+        stars: [{ name: 'ROMEO 1A', rwy: '02', route: 'ROMEO → IAF → RWY02', notes: 'Himalayan valley descent' }]
+      },
+      PHNL: {
+        approaches: [
+          { rwy: '08L', type: 'ILS Z', freq: '111.70', cat: 'CAT I', gs: '3.00°', da: '213 ft', vis: '1/2 SM', course: '079°', missed: 'Climb to 3000, right turn to HNL' },
+          { rwy: '04R', type: 'ILS Z', freq: '109.10', cat: 'CAT I', gs: '3.00°', da: '212 ft', vis: '1/2 SM', course: '043°', missed: 'Climb to 3000, right turn to HNL' }
+        ],
+        sids: [{ name: 'OPIHI 2', rwy: '08R', route: 'RW08R → OPIHI → R464', notes: 'Eastbound US Mainland departure' }],
+        stars: [{ name: 'BOOKE 8', rwy: '08L', route: 'BOOKE → IAF → ILS08L', notes: 'Primary arrival from US West Coast' }]
+      },
     };
 
     function getAirportChartSource(icao) {
@@ -2883,6 +3164,22 @@
       }
     }
 
+    function toggleCustomAirportChartInvert(icao, idx) {
+      const code = (icao || 'VABB').toUpperCase();
+      const charts = getCustomChartsForAirport(code);
+      const chart = charts[idx];
+      if (!chart || /\.pdf(\?|$)/i.test(chart.src || '')) return;
+      chart.inverted = !chart.inverted;
+      try {
+        localStorage.setItem(USER_CUSTOM_CHARTS_KEY, JSON.stringify(userCustomAirportCharts));
+        renderCustomAirportChartsSection(code);
+        playCockpitSfx(chart.inverted ? 'switch_on' : 'switch_off');
+      } catch (e) {
+        chart.inverted = !chart.inverted;
+        showComingSoon('Display setting not saved', 'Browser storage is full. Remove an unused chart and try again.');
+      }
+    }
+
     function deleteCustomAirportChart(icao, idx) {
       const code = (icao || 'VABB').toUpperCase();
       if (Array.isArray(userCustomAirportCharts[code])) {
@@ -2911,6 +3208,7 @@
                 <span class="text-[9px] font-mono text-slate-400">Added: ${escapeChartText(c.addedAt || 'Saved')}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
+                ${!isPdf ? `<button type="button" aria-pressed="${!!c.inverted}" onclick="toggleCustomAirportChartInvert('${escapeChartText(icao)}', ${idx})" class="px-2 py-1 rounded-lg ${c.inverted ? 'bg-violet-500/25 border-violet-400/50 text-violet-200' : 'bg-slate-500/20 border-slate-400/40 text-slate-200'} border text-[10px] font-bold">${c.inverted ? '☀ White chart' : '◐ Black chart'}</button>` : ''}
                 ${isPdf
                   ? `<a href="${escapeChartText(c.src)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[10px] font-bold text-sky-300">Open PDF ↗</a>`
                   : `<button type="button" onclick="window.open('${c.src.replace(/'/g, "\\'")}', '_blank')" class="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[10px] font-bold text-sky-300">Full ↗</button>`
@@ -2920,7 +3218,7 @@
             </div>
             ${isPdf
               ? `<iframe src="${escapeChartText(c.src)}" class="w-full h-64 rounded-lg border border-[#1e2d42] bg-white"></iframe>`
-              : `<img src="${escapeChartText(c.src)}" alt="${escapeChartText(c.title)}" class="w-full max-h-80 object-contain rounded-lg border border-[#1e2d42] bg-[#040811]" />`
+              : `<img src="${escapeChartText(c.src)}" alt="${escapeChartText(c.title)}" style="filter:${c.inverted ? 'invert(1) hue-rotate(180deg)' : 'none'}; transition:filter .2s ease" class="w-full max-h-80 object-contain rounded-lg border border-[#1e2d42] bg-[#040811]" />`
             }
           </div>
         `;
@@ -3114,32 +3412,7 @@
 
             <div id="custom-airport-charts-list" class="space-y-2"></div>
           </section>
-          <section class="rounded-xl border border-sky-400/35 bg-[#080f1d] p-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">Airport Diagram (OSM)</span>
-                <p class="text-[9px] text-slate-400 mt-0.5">OpenStreetMap geometry • not for real-world navigation</p>
-              </div>
-              <span class="text-[9px] font-mono text-amber-300">NOT AN AIP CHART</span>
-            </div>
-            <div id="osm-chart-status" class="mt-3 rounded-lg bg-[#0e1624] border border-[#1e2d42] p-3 text-[11px] text-slate-300">Loading mapped airport geometry…</div>
-            <div id="osm-chart-tools" class="hidden flex items-center justify-between gap-2 mt-2">
-              <span class="text-[9px] text-slate-400">Drag to pan • pinch / wheel to zoom</span>
-              <div class="flex gap-1.5">
-                <button id="osm-chart-zoom-out" class="w-8 h-8 rounded-lg bg-[#132238] border border-sky-400/30 text-sky-200 font-bold">−</button>
-                <button id="osm-chart-fit" class="px-2 h-8 rounded-lg bg-[#132238] border border-sky-400/30 text-sky-200 text-[10px] font-bold">FIT</button>
-                <button id="osm-chart-zoom-in" class="w-8 h-8 rounded-lg bg-[#132238] border border-sky-400/30 text-sky-200 font-bold">+</button>
-              </div>
-            </div>
-            <div id="osm-chart-viewport" class="hidden mt-2 w-full h-[48vh] min-h-[280px] max-h-[520px] overflow-hidden rounded-lg border border-[#263b57] bg-[#070d19]" style="touch-action:none"></div>
-            <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[9px] text-slate-400">
-              <span><i class="inline-block w-3 h-1.5 bg-slate-400 rounded mr-1"></i>Runway</span>
-              <span><i class="inline-block w-3 h-1.5 bg-amber-400 rounded mr-1"></i>Taxiway</span>
-              <span><i class="inline-block w-3 h-1.5 bg-slate-600 rounded mr-1"></i>Apron</span>
-              <span><i class="inline-block w-3 h-1.5 bg-sky-400 rounded mr-1"></i>Terminal</span>
-            </div>
-          </section>
-
+          
           <section class="space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Runway Reference Data</span>
@@ -3435,6 +3708,29 @@
       }
     }
 
+        let routePhotoAutoSlideTimer = null;
+
+    function startRoutePhotoAutoSlide() {
+      stopRoutePhotoAutoSlide();
+      routePhotoAutoSlideTimer = setInterval(() => {
+        if (!currentRouteModalObj) {
+          stopRoutePhotoAutoSlide();
+          return;
+        }
+        const photos = getRoutePhotosList(currentRouteModalObj);
+        if (photos.length <= 1) return;
+        currentRoutePhotoIdx = (currentRoutePhotoIdx + 1) % photos.length;
+        renderRouteModalPhotoCard();
+      }, 3000); // Har 3 second mein automatic next photo
+    }
+
+    function stopRoutePhotoAutoSlide() {
+      if (routePhotoAutoSlideTimer) {
+        clearInterval(routePhotoAutoSlideTimer);
+        routePhotoAutoSlideTimer = null;
+      }
+    }
+
     function stepRouteModalPhoto(delta) {
       if (!currentRouteModalObj) return;
       const photos = getRoutePhotosList(currentRouteModalObj);
@@ -3442,13 +3738,16 @@
       currentRoutePhotoIdx = (currentRoutePhotoIdx + delta + photos.length) % photos.length;
       playCockpitSfx('slide');
       renderRouteModalPhotoCard();
+      startRoutePhotoAutoSlide();
     }
 
     function setRouteModalPhoto(idx) {
       currentRoutePhotoIdx = idx;
       playCockpitSfx('slide');
       renderRouteModalPhotoCard();
+      startRoutePhotoAutoSlide();
     }
+
 
     let routeTouchStartX = 0;
     function handleRoutePhotoTouchStart(e) {
@@ -3475,20 +3774,20 @@
     const REAL_WORLD_ROUTES = [
       { id: 'rw-1', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 23', flightNo: 'SQ23', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 8285, blockTime: '18h 40m', cruiseFL: 'FL370 / FL410', rankTag: 'World Longest Nonstop • A359', estFuelKg: 106500, waypoints: 'KJFK BETTE N305A ELSIR NAT-D GISTI L507 VPL WSSS' },
       { id: 'rw-2', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 920', flightNo: 'QR920', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'NZAA', arrName: 'Auckland Intl', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7848, blockTime: '16h 20m', cruiseFL: 'FL350 / FL390', rankTag: 'Ultra Long Haul • 777-200LR', estFuelKg: 148000, waypoints: 'OTHH ALVEN M430 NOBAT P574 MABTA L759 SURGA NZAA' },
-      { id: 'rw-3', type: 'rw', airline: 'Air New Zealand', code: 'ANZ', callsign: 'NEW ZEALAND 1', flightNo: 'NZ001', dep: 'NZAA', depName: 'Auckland Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 7672, blockTime: '16h 15m', cruiseFL: 'FL370 / FL410', rankTag: 'Flagship Dreamliner ULH', estFuelKg: 96500, waypoints: 'NZAA DOVOT A579 PPG B454 SJC J146 JFK KJFK' },
+      { id: 'rw-3', type: 'rw', airline: 'Air New Zealand', code: 'ANZ', callsign: 'NEW ZEALAND 1', flightNo: 'NZ1', dep: 'NZAA', depName: 'Auckland Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 7672, blockTime: '16h 15m', cruiseFL: 'FL370 / FL410', rankTag: 'Flagship Dreamliner ULH', estFuelKg: 96500, waypoints: 'NZAA DOVOT A579 PPG B454 SJC J146 JFK KJFK' },
       { id: 'rw-4', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 173', flightNo: 'AI173', dep: 'VOBL', depName: 'Bengaluru Kempegowda', arr: 'KSFO', arrName: 'San Francisco Intl', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7560, blockTime: '16h 05m', cruiseFL: 'FL340 / FL380', rankTag: 'Polar / Pacific Ultra Long Haul', estFuelKg: 143000, waypoints: 'VOBL GUNIM P762 BKK R200 GOC OTR11 PACOTS KSFO' },
       { id: 'rw-5', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 215', flightNo: 'EK215', dep: 'OMDB', depName: 'Dubai International', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 7246, blockTime: '16h 00m', cruiseFL: 'FL360 / FL400', rankTag: 'Polar A380 Super Flagship', estFuelKg: 215000, waypoints: 'OMDB IMPED N318 LARIK M890 POLAR-1 YEG J500 LAX KLAX' },
       { id: 'rw-6', type: 'rw', airline: 'FedEx Express', code: 'FDX', callsign: 'FEDEX 5012', flightNo: 'FX5012', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77F', aircraftName: 'Boeing 777F Freighter', distanceNm: 7004, blockTime: '15h 10m', cruiseFL: 'FL330 / FL370', rankTag: 'Global Express Freighter 777F', estFuelKg: 132000, waypoints: 'VHHH OCEAN V3 ENVAR M750 KAGIS NOPAC ANC J502 JFK KJFK' },
       { id: 'rw-7', type: 'rw', airline: 'Cathay Pacific', code: 'CPA', callsign: 'CATHAY 888', flightNo: 'CX888', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'CYYZ', arrName: 'Toronto Pearson', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 6786, blockTime: '14h 50m', cruiseFL: 'FL370 / FL410', rankTag: 'A350-1000 Polar Flagship', estFuelKg: 112000, waypoints: 'VHHH OCEAN V3 ENVAR M750 KAGIS NOPAC YVR J500 YYZ CYYZ' },
-      { id: 'rw-8', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 11', flightNo: 'QF011', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6507, blockTime: '13h 50m', cruiseFL: 'FL370 / FL410', rankTag: 'Transpacific A380 Classic', estFuelKg: 185000, waypoints: 'YSSY ENTRA B578 NAN A579 HNL R464 SXC KLAX' },
+      { id: 'rw-8', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 11', flightNo: 'QF11', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6507, blockTime: '13h 50m', cruiseFL: 'FL370 / FL410', rankTag: 'Transpacific A380 Classic', estFuelKg: 185000, waypoints: 'YSSY ENTRA B578 NAN A579 HNL R464 SXC KLAX' },
       { id: 'rw-9', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 101', flightNo: 'AI101', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6364, blockTime: '14h 35m', cruiseFL: 'FL340 / FL360', rankTag: 'Daily Nonstop • 777-300ER', estFuelKg: 121000, waypoints: 'VIDP INTIL M890 ASARI N644 LEGIN UP652 PENOR NAT-C KJFK' },
       { id: 'rw-10', type: 'rw', airline: 'Philippine Airlines', code: 'PAL', callsign: 'PHILIPPINE 102', flightNo: 'PR102', dep: 'RPLL', depName: 'Manila Ninoy Aquino', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6347, blockTime: '13h 05m', cruiseFL: 'FL350 / FL390', rankTag: 'Transpacific Flagship 777W', estFuelKg: 118000, waypoints: 'RPLL JOMAL A590 PUGER R584 HNL R464 SXC KLAX' },
       { id: 'rw-11', type: 'rw', airline: 'China Southern', code: 'CSN', callsign: 'CHINA SOUTHERN 327', flightNo: 'CZ327', dep: 'ZGGG', depName: 'Guangzhou Baiyun', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6278, blockTime: '13h 10m', cruiseFL: 'FL370 / FL390', rankTag: 'Pearl River A380 Long Haul', estFuelKg: 178000, waypoints: 'ZGGG P270 DOTMI A470 TEPAP OTR11 PACOTS LAX KLAX' },
-      { id: 'rw-12', type: 'rw', airline: 'Korean Air', code: 'KAL', callsign: 'KOREANAIR 81', flightNo: 'KE081', dep: 'RKSI', depName: 'Seoul Incheon', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6002, blockTime: '14h 00m', cruiseFL: 'FL370 / FL410', rankTag: 'Transpacific A380 Service', estFuelKg: 172000, waypoints: 'RKSI OLMEN G597 LANAT OTR5 ANC J502 YYZ J546 JFK KJFK' },
-      { id: 'rw-13', type: 'rw', airline: 'EVA Air', code: 'EVA', callsign: 'EVA 12', flightNo: 'BR012', dep: 'RCTP', depName: 'Taipei Taoyuan', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5895, blockTime: '11h 45m', cruiseFL: 'FL350 / FL390', rankTag: 'Daily Pacific 777-300ER', estFuelKg: 112000, waypoints: 'RCTP ANPOG M750 MOLKA OTR11 PACOTS SFO J1 LAX KLAX' },
+      { id: 'rw-12', type: 'rw', airline: 'Korean Air', code: 'KAL', callsign: 'KOREANAIR 81', flightNo: 'KE81', dep: 'RKSI', depName: 'Seoul Incheon', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6002, blockTime: '14h 00m', cruiseFL: 'FL370 / FL410', rankTag: 'Transpacific A380 Service', estFuelKg: 172000, waypoints: 'RKSI OLMEN G597 LANAT OTR5 ANC J502 YYZ J546 JFK KJFK' },
+      { id: 'rw-13', type: 'rw', airline: 'EVA Air', code: 'EVA', callsign: 'EVA 12', flightNo: 'BR12', dep: 'RCTP', depName: 'Taipei Taoyuan', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5895, blockTime: '11h 45m', cruiseFL: 'FL350 / FL390', rankTag: 'Daily Pacific 777-300ER', estFuelKg: 112000, waypoints: 'RCTP ANPOG M750 MOLKA OTR11 PACOTS SFO J1 LAX KLAX' },
       { id: 'rw-14', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 321', flightNo: 'SQ321', dep: 'EGLL', depName: 'London Heathrow', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 5875, blockTime: '13h 05m', cruiseFL: 'FL350 / FL390', rankTag: 'Kangaroo / Silk Trunk', estFuelKg: 158000, waypoints: 'EGLL CLN UL620 ARNEM UL603 TESGA UL605 BULEN N644 LEMOD P628 VPL WSSS' },
-      { id: 'rw-15', type: 'rw', airline: 'Air Canada', code: 'ACA', callsign: 'AIR CANADA 1', flightNo: 'AC001', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5576, blockTime: '13h 25m', cruiseFL: 'FL340 / FL380', rankTag: 'Polar 777-300ER Corridor', estFuelKg: 108000, waypoints: 'CYYZ DUKPA J500 YEG NCA20 BRW R220 GOC Y108 CREAM RJTT' },
-      { id: 'rw-16', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 43', flightNo: 'JL043', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5185, blockTime: '13h 55m', cruiseFL: 'FL340 / FL380', rankTag: 'Arctic / Polar Europe Link', estFuelKg: 112500, waypoints: 'RJTT SEKIY Y108 GOC R220 ANC POLAR-2 BIKF UP60 LOGAN EGLL' },
+      { id: 'rw-15', type: 'rw', airline: 'Air Canada', code: 'ACA', callsign: 'AIR CANADA 1', flightNo: 'AC1', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5576, blockTime: '13h 25m', cruiseFL: 'FL340 / FL380', rankTag: 'Polar 777-300ER Corridor', estFuelKg: 108000, waypoints: 'CYYZ DUKPA J500 YEG NCA20 BRW R220 GOC Y108 CREAM RJTT' },
+      { id: 'rw-16', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 43', flightNo: 'JL43', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5185, blockTime: '13h 55m', cruiseFL: 'FL340 / FL380', rankTag: 'Arctic / Polar Europe Link', estFuelKg: 112500, waypoints: 'RJTT SEKIY Y108 GOC R220 ANC POLAR-2 BIKF UP60 LOGAN EGLL' },
       { id: 'rw-17', type: 'rw', airline: 'Thai Airways', code: 'THA', callsign: 'THAI 910', flightNo: 'TG910', dep: 'VTBS', depName: 'Bangkok Suvarnabhumi', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5152, blockTime: '12h 25m', cruiseFL: 'FL360 / FL380', rankTag: 'Southeast Asia–UK Trunk', estFuelKg: 104000, waypoints: 'VTBS BETNO L507 CEA R460 LLK M890 RKN UL980 LOGAN EGLL' },
       { id: 'rw-18', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 837', flightNo: 'UA837', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'RJAA', arrName: 'Tokyo Narita', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 4442, blockTime: '11h 10m', cruiseFL: 'FL340 / FL380', rankTag: 'Pacific Gateway 777-300ER', estFuelKg: 94000, waypoints: 'KSFO PORTE ENI G215 SHEMYA OTR5 CVC RJAA' },
       { id: 'rw-19', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 139', flightNo: 'BA139', dep: 'EGLL', depName: 'London Heathrow', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 3896, blockTime: '09h 05m', cruiseFL: 'FL370 / FL390', rankTag: 'Daily Scheduled Flagship', estFuelKg: 53800, waypoints: 'EGLL DVR UL9 KONAN UL607 AMASI UM747 VADEN UL125 DASIS P574 VABB' },
@@ -3500,11 +3799,184 @@
       { id: 'rw-25', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 1051', flightNo: '6E1051', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 2116, blockTime: '05h 25m', cruiseFL: 'FL370', rankTag: 'A321neo Intl Medium Haul', estFuelKg: 14500, waypoints: 'VABB TELEM P762 BBI P628 IGREX L507 VPL WSSS' },
       { id: 'rw-26', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 1075', flightNo: '6E1075', dep: 'VOBL', depName: 'Bengaluru Kempegowda', arr: 'VTSP', arrName: 'Phuket International', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 1412, blockTime: '03h 45m', cruiseFL: 'FL370', rankTag: 'Bay of Bengal Leisure Shuttle', estFuelKg: 9800, waypoints: 'VOBL GUNIM P762 PPB L507 PUT VTSP' },
       { id: 'rw-27', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 856', flightNo: 'SQ856', dep: 'WSSS', depName: 'Singapore Changi', arr: 'VHHH', arrName: 'Hong Kong Intl', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1384, blockTime: '03h 50m', cruiseFL: 'FL390', rankTag: 'Asia Pacific Premier Corridor', estFuelKg: 22500, waypoints: 'WSSS TOMAN L625 AKMON M771 DOSUT VHHH' },
-      { id: 'rw-28', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 570', flightNo: 'QR570', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1236, blockTime: '03h 20m', cruiseFL: 'FL390', rankTag: 'Gulf–India 787-10 Trunk', estFuelKg: 20500, waypoints: 'OTHH ALVEN M430 KIVEL P574 BISET VABB' },
       { id: 'rw-29', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 500', flightNo: 'EK500', dep: 'OMDB', depName: 'Dubai International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL390', rankTag: 'Busiest A380 Gulf Shuttle', estFuelKg: 35000, waypoints: 'OMDB LUDID M677 PASOV P574 BISET VABB' },
       { id: 'rw-30', type: 'rw', airline: 'Air India Express', code: 'AXB', callsign: 'EXPRESS INDIA 247', flightNo: 'IX247', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'OMDB', arrName: 'Dubai International', aircraftIcao: 'B38M', aircraftName: 'Boeing 737-8 MAX', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL360', rankTag: '737-8 MAX Gulf Express', estFuelKg: 7800, waypoints: 'VABB BBB P574 TOTOX P574 SOLUD OMDB' },
       { id: 'rw-31', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 2012', flightNo: '6E2012', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 614, blockTime: '02h 05m', cruiseFL: 'FL360', rankTag: 'World Top-5 Busiest Domestic', estFuelKg: 5400, waypoints: 'VIDP BIKEN A791 PRA W10N POPET VABB' },
-      { id: 'rw-32', type: 'rw', airline: 'Cathay Pacific', code: 'CPA', callsign: 'CATHAY 450', flightNo: 'CX450', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'RCTP', arrName: 'Taipei Taoyuan', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 435, blockTime: '01h 35m', cruiseFL: 'FL350', rankTag: 'World Busiest Intl Corridor', estFuelKg: 9200, waypoints: 'VHHH OCEAN V3 ENVAR M750 TONGA RCTP' }
+      { id: 'rw-32', type: 'rw', airline: 'Cathay Pacific', code: 'CPA', callsign: 'CATHAY 450', flightNo: 'CX450', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'RCTP', arrName: 'Taipei Taoyuan', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 435, blockTime: '01h 35m', cruiseFL: 'FL350', rankTag: 'World Busiest Intl Corridor', estFuelKg: 9200, waypoints: 'VHHH OCEAN V3 ENVAR M750 TONGA RCTP' },
+      { id: 'rw-33', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 269', flightNo: 'BA269', dep: 'EGLL', depName: 'London Heathrow', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 4740, blockTime: '11h 15m', cruiseFL: 'FL370 / FL390', rankTag: 'Flagship A380 Transatlantic', estFuelKg: 138000, waypoints: 'EGLL CPT UL9 KENET UN14 BAKUR NAT-A YYR J500 LAX KLAX' },
+      { id: 'rw-34', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 001', flightNo: 'EK1', dep: 'OMDB', depName: 'Dubai International', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 2968, blockTime: '07h 25m', cruiseFL: 'FL380 / FL400', rankTag: 'World Busiest A380 Trunk', estFuelKg: 92000, waypoints: 'OMDB DAVMO UL223 UMH UL125 ETUBA UL620 REDFA UL980 LOGAN EGLL' },
+      { id: 'rw-35', type: 'rw', airline: 'Lufthansa', code: 'DLH', callsign: 'LUFTHANSA 456', flightNo: 'LH456', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 5040, blockTime: '11h 35m', cruiseFL: 'FL340 / FL380', rankTag: 'Queen of the Skies Pacific', estFuelKg: 124000, waypoints: 'EDDF BIBTI UZ29 NIK UL610 LAM NAT-B YYR J500 LAX KLAX' },
+      { id: 'rw-36', type: 'rw', airline: 'Lufthansa', code: 'DLH', callsign: 'LUFTHANSA 716', flightNo: 'LH716', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 5060, blockTime: '12h 15m', cruiseFL: 'FL350 / FL370', rankTag: 'B747-8 Polar / Silk Flagship', estFuelKg: 126000, waypoints: 'EDDF TOBAK Z10 GALKU M864 KOLJA L750 POLAR RJTT' },
+      { id: 'rw-37', type: 'rw', airline: 'Korean Air', code: 'KAL', callsign: 'KOREANAIR 17', flightNo: 'KE17', dep: 'RKSI', depName: 'Seoul Incheon', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 5190, blockTime: '11h 10m', cruiseFL: 'FL350 / FL390', rankTag: 'Korean Air B748 Flagship', estFuelKg: 128000, waypoints: 'RKSI OLMEN G597 LANAT OTR11 PACOTS SFO J1 LAX KLAX' },
+      { id: 'rw-38', type: 'rw', airline: 'Lufthansa', code: 'DLH', callsign: 'LUFTHANSA 400', flightNo: 'LH400', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 3350, blockTime: '08h 25m', cruiseFL: 'FL340 / FL360', rankTag: 'Classic North Atlantic 747-8', estFuelKg: 84000, waypoints: 'EDDF BIBTI UZ29 NIK UL610 LAM NAT-C EBONY KJFK' },
+      { id: 'rw-39', type: 'rw', airline: 'Air China', code: 'CCA', callsign: 'AIR CHINA 981', flightNo: 'CA981', dep: 'ZGGG', depName: 'Guangzhou Baiyun', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 6950, blockTime: '15h 10m', cruiseFL: 'FL350 / FL390', rankTag: 'Ultra Long Haul 747-8I', estFuelKg: 158000, waypoints: 'ZGGG P270 DOTMI M750 KAGIS NOPAC ANC J502 JFK KJFK' },
+      { id: 'rw-40', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 225', flightNo: 'EK225', dep: 'OMDB', depName: 'Dubai International', arr: 'KSFO', arrName: 'San Francisco Intl', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7040, blockTime: '15h 40m', cruiseFL: 'FL350 / FL390', rankTag: 'Worldliner Polar Nonstop', estFuelKg: 136000, waypoints: 'OMDB IMPED N318 LARIK M890 POLAR-1 YEG J500 SFO KSFO' },
+      { id: 'rw-41', type: 'rw', airline: 'Air Canada', code: 'ACA', callsign: 'AIR CANADA 42', flightNo: 'AC042', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'VIDP', arrName: 'New Delhi Indira Gandhi', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 6280, blockTime: '14h 15m', cruiseFL: 'FL340 / FL380', rankTag: 'North America–India Worldliner', estFuelKg: 124000, waypoints: 'CYYZ DUKPA NAT-B PENOR UP652 LEGIN N644 ASARI M890 VIDP' },
+      { id: 'rw-42', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 200', flightNo: 'DL200', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 6780, blockTime: '15h 05m', cruiseFL: 'FL350 / FL370', rankTag: 'Classic 777-200LR Flagship', estFuelKg: 132000, waypoints: 'KJFK BETTE NAT-C DOGAL UL607 AMASI UL125 DASIS P574 VABB' },
+      { id: 'rw-43', type: 'rw', airline: 'Lufthansa Cargo', code: 'GEC', callsign: 'LUFTHANSA CARGO 8401', flightNo: 'LH8401', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'RKSI', arrName: 'Seoul Incheon', aircraftIcao: 'B77F', aircraftName: 'Boeing 777F Freighter', distanceNm: 4620, blockTime: '10h 45m', cruiseFL: 'FL330 / FL370', rankTag: 'Eurasia Heavy Cargo Trunk', estFuelKg: 94000, waypoints: 'EDDF TOBAK Z10 GALKU M864 KOLJA A575 OLMEN RKSI' },
+      { id: 'rw-44', type: 'rw', airline: 'Qatar Cargo', code: 'QTR', callsign: 'QATARI 8104', flightNo: 'QR8104', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77F', aircraftName: 'Boeing 777F Freighter', distanceNm: 2830, blockTime: '07h 05m', cruiseFL: 'FL340 / FL380', rankTag: 'Middle East–UK Cargo Shuttle', estFuelKg: 58000, waypoints: 'OTHH BAH N563 UL223 UMH UL125 REDFA UL980 LOGAN EGLL' },
+      { id: 'rw-31', type: 'rw', airline: 'Emirates SkyCargo', code: 'UAE', callsign: 'EMIRATES 9901', flightNo: 'EK9901', dep: 'OMDB', depName: 'Dubai International', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'B77F', aircraftName: 'Boeing 777F Freighter', distanceNm: 3150, blockTime: '07h 20m', cruiseFL: 'FL350 / FL370', rankTag: 'Asia–Gulf Express Freighter', estFuelKg: 64000, waypoints: 'OMDB LUDID M677 PASOV P574 BISET P762 BBI L507 VPL WSSS' },
+      { id: 'rw-32', type: 'rw', airline: 'DHL Aviation', code: 'DHK', callsign: 'WORLD EXPRESS 412', flightNo: 'D0412', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B77F', aircraftName: 'Boeing 777F Freighter', distanceNm: 6290, blockTime: '12h 50m', cruiseFL: 'FL330 / FL370', rankTag: 'Transpacific 777F Heavy', estFuelKg: 119000, waypoints: 'VHHH OCEAN V3 ENVAR M750 MOLKA OTR11 PACOTS LAX KLAX' },
+      { id: 'rw-34', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 701', flightNo: 'QR701', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 5810, blockTime: '13h 45m', cruiseFL: 'FL360 / FL400', rankTag: 'Qsuite A350-1000 Flagship', estFuelKg: 98000, waypoints: 'OTHH BAH N563 UL223 UMH UL125 BAKUR NAT-B EBONY KJFK' },
+      { id: 'rw-35', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 283', flightNo: 'BA283', dep: 'EGLL', depName: 'London Heathrow', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 4740, blockTime: '11h 10m', cruiseFL: 'FL370 / FL390', rankTag: 'Club Suite A350-1000', estFuelKg: 82000, waypoints: 'EGLL CPT UL9 KENET UN14 BAKUR NAT-A YYR J500 LAX KLAX' },
+      { id: 'rw-36', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 6', flightNo: 'JL006', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 5860, blockTime: '13h 05m', cruiseFL: 'FL370 / FL410', rankTag: 'JAL New Flagship A35K', estFuelKg: 99000, waypoints: 'RJTT SEKIY OTR11 CALMA J501 ANC NCA20 YYZ J546 JFK KJFK' },
+      { id: 'rw-37', type: 'rw', airline: 'Virgin Atlantic', code: 'VIR', callsign: 'VIRGIN 355', flightNo: 'VS355', dep: 'EGLL', depName: 'London Heathrow', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 3896, blockTime: '09h 05m', cruiseFL: 'FL370 / FL390', rankTag: 'London–Mumbai A350-1000', estFuelKg: 66000, waypoints: 'EGLL DVR UL9 KONAN UL607 AMASI UM747 VADEN UL125 DASIS P574 VABB' },
+      { id: 'rw-40', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 161', flightNo: 'AI161', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 3630, blockTime: '09h 15m', cruiseFL: 'FL380 / FL400', rankTag: 'Air India New A350 Flagship', estFuelKg: 52000, waypoints: 'VIDP DPN G452 TOTOX UL223 DASIS UL602 RKN UL980 LOGAN EGLL' },
+      { id: 'rw-41', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 275', flightNo: 'DL275', dep: 'RKSI', depName: 'Seoul Incheon', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 5190, blockTime: '11h 15m', cruiseFL: 'FL370 / FL390', rankTag: 'Transpacific A350-900', estFuelKg: 76000, waypoints: 'RKSI OLMEN G597 LANAT OTR11 PACOTS SFO J1 LAX KLAX' },
+      { id: 'rw-42', type: 'rw', airline: 'Air France', code: 'AFR', callsign: 'AIRFRANS 256', flightNo: 'AF256', dep: 'LFPG', depName: 'Paris Charles de Gaulle', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 5790, blockTime: '12h 55m', cruiseFL: 'FL370 / FL390', rankTag: 'Europe–Singapore A359', estFuelKg: 84000, waypoints: 'LFPG LANVI UN857 BULEN N644 LEMOD P628 VPL WSSS' },
+      { id: 'rw-43', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 177', flightNo: 'BA177', dep: 'EGLL', depName: 'London Heathrow', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B772', aircraftName: 'Boeing 777-200ER', distanceNm: 2999, blockTime: '07h 45m', cruiseFL: 'FL360 / FL380', rankTag: 'Classic Transatlantic 777-200ER', estFuelKg: 48000, waypoints: 'EGLL CPT UL9 KENET UN14 BAKUR NAT-B LOGSU KJFK' },
+      { id: 'rw-44', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 901', flightNo: 'UA901', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B772', aircraftName: 'Boeing 777-200ER', distanceNm: 4655, blockTime: '10h 20m', cruiseFL: 'FL350 / FL390', rankTag: 'Polar/Atlantic 777-200ER', estFuelKg: 78000, waypoints: 'KSFO SAC J32 YEG NCA20 BIKF UP60 LOGAN EGLL' },
+      { id: 'rw-45', type: 'rw', airline: 'American Airlines', code: 'AAL', callsign: 'AMERICAN 100', flightNo: 'AA100', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B772', aircraftName: 'Boeing 777-200ER', distanceNm: 2999, blockTime: '07h 10m', cruiseFL: 'FL370 / FL390', rankTag: 'JFK–Heathrow Daily Trunk', estFuelKg: 47500, waypoints: 'KJFK BETTE ACK NAT-C DOGAL UL9 CPT EGLL' },
+      { id: 'rw-46', type: 'rw', airline: 'KLM Royal Dutch', code: 'KLM', callsign: 'KLM 809', flightNo: 'KL809', dep: 'WSSS', depName: 'Singapore Changi', arr: 'RCTP', arrName: 'Taipei Taoyuan', aircraftIcao: 'B772', aircraftName: 'Boeing 777-200ER', distanceNm: 1750, blockTime: '04h 40m', cruiseFL: 'FL370', rankTag: 'ASEAN–Taiwan 777-200ER', estFuelKg: 29000, waypoints: 'WSSS TOMAN L625 AKMON M771 DOSUT A1 TPE RCTP' },
+      { id: 'rw-47', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 638', flightNo: 'SQ638', dep: 'WSSS', depName: 'Singapore Changi', arr: 'RJAA', arrName: 'Tokyo Narita', aircraftIcao: 'B772', aircraftName: 'Boeing 777-200ER', distanceNm: 2890, blockTime: '06h 55m', cruiseFL: 'FL370 / FL390', rankTag: 'Singapore–Tokyo 777-200ER', estFuelKg: 46500, waypoints: 'WSSS TOMAN L625 AKMON M750 KAGIS Y20 RJAA' },
+      { id: 'rw-50', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 9', flightNo: 'QF9', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 9180, blockTime: '17h 20m', cruiseFL: 'FL370 / FL410', rankTag: 'Kangaroo Route Dreamliner', estFuelKg: 101000, waypoints: 'YSSY ENTRA B578 WSSS P628 VABB P574 DASIS UL980 EGLL' },
+      { id: 'rw-51', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 131', flightNo: 'AI131', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B788', aircraftName: 'Boeing 787-8 Dreamliner', distanceNm: 3896, blockTime: '09h 15m', cruiseFL: 'FL380 / FL400', rankTag: 'Mumbai–London Dreamliner', estFuelKg: 51000, waypoints: 'VABB ANOLI P574 TOTOX UL223 DASIS UL602 RKN UL980 LOGAN EGLL' },
+      { id: 'rw-52', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 302', flightNo: 'AI302', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'YSSY', arrName: 'Sydney Kingsford Smith', aircraftIcao: 'B788', aircraftName: 'Boeing 787-8 Dreamliner', distanceNm: 5630, blockTime: '12h 30m', cruiseFL: 'FL370 / FL390', rankTag: 'India–Australia Dreamliner', estFuelKg: 74000, waypoints: 'VIDP KKJ A791 BKK M750 WSSS G580 YSSY' },
+      { id: 'rw-53', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 729', flightNo: 'JL729', dep: 'RJAA', depName: 'Tokyo Narita', arr: 'VOBL', arrName: 'Bengaluru Kempegowda', aircraftIcao: 'B788', aircraftName: 'Boeing 787-8 Dreamliner', distanceNm: 3590, blockTime: '08h 55m', cruiseFL: 'FL380', rankTag: 'Japan–India Tech Corridor', estFuelKg: 48500, waypoints: 'RJAA SEKIY Y20 KAGIS A1 TPE M750 BKK P762 VOBL' },
+      { id: 'rw-56', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 960', flightNo: 'UA960', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EDDF', arrName: 'Frankfurt am Main', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 3350, blockTime: '07h 50m', cruiseFL: 'FL370 / FL390', rankTag: 'Transatlantic 787-10 Trunk', estFuelKg: 48000, waypoints: 'KJFK BETTE ACK NAT-C DOGAL UL602 RKN EDDF' },
+      { id: 'rw-57', type: 'rw', airline: 'Etihad Airways', code: 'ETD', callsign: 'ETIHAD 204', flightNo: 'EY204', dep: 'OMDB', depName: 'Dubai International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL390', rankTag: 'High-Density 787-10 Shuttle', estFuelKg: 18500, waypoints: 'OMDB LUDID M677 PASOV P574 BISET VABB' },
+      { id: 'rw-58', type: 'rw', airline: 'All Nippon Airways', code: 'ANA', callsign: 'ALL NIPPON 801', flightNo: 'NH801', dep: 'RJAA', depName: 'Tokyo Narita', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 2890, blockTime: '07h 05m', cruiseFL: 'FL380 / FL400', rankTag: 'ANA 787-10 Asia Flagship', estFuelKg: 43000, waypoints: 'RJAA SEKIY Y20 KAGIS A1 APU M750 VPL WSSS' },
+      { id: 'rw-60', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 106', flightNo: 'DL106', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EDDF', arrName: 'Frankfurt am Main', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 3350, blockTime: '07h 45m', cruiseFL: 'FL370 / FL390', rankTag: 'Delta Transatlantic A330-300', estFuelKg: 49500, waypoints: 'KJFK BETTE ACK NAT-C DOGAL UL602 RKN EDDF' },
+      { id: 'rw-61', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 972', flightNo: 'SQ972', dep: 'WSSS', depName: 'Singapore Changi', arr: 'VTBS', arrName: 'Bangkok Suvarnabhumi', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 775, blockTime: '02h 25m', cruiseFL: 'FL370', rankTag: 'ASEAN Trunk A330-300', estFuelKg: 15500, waypoints: 'WSSS AKOMA M754 BKK VTBS' },
+      { id: 'rw-62', type: 'rw', airline: 'Korean Air', code: 'KAL', callsign: 'KOREANAIR 651', flightNo: 'KE651', dep: 'RKSI', depName: 'Seoul Incheon', arr: 'VTBS', arrName: 'Bangkok Suvarnabhumi', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 2010, blockTime: '05h 30m', cruiseFL: 'FL380', rankTag: 'Korea–Thailand A330 Trunk', estFuelKg: 32000, waypoints: 'RKSI SEL A593 APU M750 BKK VTBS' },
+      { id: 'rw-63', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 129', flightNo: 'QF129', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 4210, blockTime: '09h 40m', cruiseFL: 'FL370 / FL390', rankTag: 'Australia–Japan A330-300', estFuelKg: 62000, waypoints: 'YSSY TESAT B450 GOC Y108 CREAM RJTT' },
+      { id: 'rw-64', type: 'rw', airline: 'Air France', code: 'AFR', callsign: 'AIRFRANS 218', flightNo: 'AF218', dep: 'LFPG', depName: 'Paris Charles de Gaulle', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A332', aircraftName: 'Airbus A330-200', distanceNm: 3780, blockTime: '08h 55m', cruiseFL: 'FL370 / FL390', rankTag: 'Paris–Mumbai A330-200', estFuelKg: 54000, waypoints: 'LFPG LANVI UN857 BULEN UP975 EZS UL125 DASIS P574 VABB' },
+      { id: 'rw-65', type: 'rw', airline: 'KLM Royal Dutch', code: 'KLM', callsign: 'KLM 601', flightNo: 'KL601', dep: 'LFPG', depName: 'Paris Charles de Gaulle', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A332', aircraftName: 'Airbus A330-200', distanceNm: 4910, blockTime: '11h 20m', cruiseFL: 'FL370 / FL390', rankTag: 'Transatlantic A330-200', estFuelKg: 71000, waypoints: 'LFPG EVX UT300 DINIM NAT-A YYR J500 LAX KLAX' },
+      { id: 'rw-66', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 143', flightNo: 'QF143', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'NZAA', arrName: 'Auckland International', aircraftIcao: 'A332', aircraftName: 'Airbus A330-200', distanceNm: 1165, blockTime: '03h 10m', cruiseFL: 'FL390', rankTag: 'Trans-Tasman Widebody Shuttle', estFuelKg: 21000, waypoints: 'YSSY SY A346 AA NZAA' },
+      { id: 'rw-67', type: 'rw', airline: 'Turkish Airlines', code: 'THY', callsign: 'TURKISH 720', flightNo: 'TK720', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'VIDP', arrName: 'New Delhi Indira Gandhi', aircraftIcao: 'A332', aircraftName: 'Airbus A330-200', distanceNm: 3310, blockTime: '07h 45m', cruiseFL: 'FL370 / FL390', rankTag: 'Europe–Delhi A330-200', estFuelKg: 49000, waypoints: 'EDDF SOBRA UL603 BULEN N644 ASARI M890 VIDP' },
+      { id: 'rw-69', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 934', flightNo: 'UA934', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B763', aircraftName: 'Boeing 767-300ER', distanceNm: 2999, blockTime: '07h 15m', cruiseFL: 'FL350 / FL370', rankTag: 'Classic Transatlantic 767-300ER', estFuelKg: 39000, waypoints: 'KJFK BETTE ACK NAT-C DOGAL UL9 CPT EGLL' },
+      { id: 'rw-70', type: 'rw', airline: 'Air Canada', code: 'ACA', callsign: 'AIR CANADA 848', flightNo: 'AC848', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B763', aircraftName: 'Boeing 767-300ER', distanceNm: 3085, blockTime: '07h 20m', cruiseFL: 'FL350 / FL370', rankTag: 'Canada–UK 767-300ER Trunk', estFuelKg: 40500, waypoints: 'CYYZ KEPTA RAGID NAT-B DOGAL UL9 CPT EGLL' },
+      { id: 'rw-71', type: 'rw', airline: 'All Nippon Airways', code: 'ANA', callsign: 'ALL NIPPON 855', flightNo: 'NH855', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'RKSI', arrName: 'Seoul Incheon', aircraftIcao: 'B763', aircraftName: 'Boeing 767-300ER', distanceNm: 680, blockTime: '02h 15m', cruiseFL: 'FL360', rankTag: 'Haneda–Incheon High-Freq 763', estFuelKg: 12500, waypoints: 'RJTT HND Y56 KAGIS G585 SEL RKSI' },
+      { id: 'rw-72', type: 'rw', airline: 'UPS Airlines', code: 'UPS', callsign: 'UPS 2901', flightNo: '5X2901', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B763', aircraftName: 'Boeing 767-300ER', distanceNm: 2245, blockTime: '05h 35m', cruiseFL: 'FL350 / FL370', rankTag: 'US Coast-to-Coast Express 763', estFuelKg: 29000, waypoints: 'KSFO PORTE J146 HBU J107 MCI J80 AIR J230 JFK KJFK' },
+      { id: 'rw-73', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 742', flightNo: 'DL742', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'KSFO', arrName: 'San Francisco Intl', aircraftIcao: 'B752', aircraftName: 'Boeing 757-200', distanceNm: 2245, blockTime: '06h 10m', cruiseFL: 'FL360 / FL380', rankTag: 'Delta One 757-200 Transcon', estFuelKg: 21500, waypoints: 'KJFK RBV J230 AIR J80 MCI J146 SJC SFO KSFO' },
+      { id: 'rw-74', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 1492', flightNo: 'UA1492', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B752', aircraftName: 'Boeing 757-200', distanceNm: 293, blockTime: '01h 15m', cruiseFL: 'FL330', rankTag: 'California Corridor 757-200', estFuelKg: 4800, waypoints: 'KSFO SSTIK LOSTN J1 RZS LAX KLAX' },
+      { id: 'rw-75', type: 'rw', airline: 'Icelandair', code: 'ICE', callsign: 'ICEAIR 614', flightNo: 'FI614', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B752', aircraftName: 'Boeing 757-200', distanceNm: 2999, blockTime: '07h 25m', cruiseFL: 'FL370', rankTag: 'ETOPS 757-200 Transatlantic', estFuelKg: 26500, waypoints: 'KJFK DEEZZ MERIT NAT-B BIKF UP60 LOGAN EGLL' },
+      { id: 'rw-76', type: 'rw', airline: 'FedEx Express', code: 'FDX', callsign: 'FEDEX 1420', flightNo: 'FX1420', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B752', aircraftName: 'Boeing 757-200', distanceNm: 318, blockTime: '01h 20m', cruiseFL: 'FL310', rankTag: 'North America Express 757F', estFuelKg: 5100, waypoints: 'CYYZ KEPTA RAGID J546 JFK KJFK' },
+      { id: 'rw-77', type: 'rw', airline: 'FedEx Express', code: 'FDX', callsign: 'FEDEX 38', flightNo: 'FX38', dep: 'KLAX', depName: 'Los Angeles Intl', arr: 'RJAA', arrName: 'Tokyo Narita', aircraftIcao: 'MD11', aircraftName: 'McDonnell Douglas MD-11', distanceNm: 4730, blockTime: '11h 15m', cruiseFL: 'FL330 / FL370', rankTag: 'Classic Tri-Jet Pacific Cargo', estFuelKg: 88000, waypoints: 'KLAX VTU RZS OTR11 PACOTS CVC RJAA' },
+      { id: 'rw-78', type: 'rw', airline: 'UPS Airlines', code: 'UPS', callsign: 'UPS 213', flightNo: '5X213', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'OMDB', arrName: 'Dubai International', aircraftIcao: 'MD11', aircraftName: 'McDonnell Douglas MD-11', distanceNm: 2615, blockTime: '06h 15m', cruiseFL: 'FL350 / FL370', rankTag: 'Europe–Dubai MD-11F Heavy', estFuelKg: 52000, waypoints: 'EDDF SOBRA UL603 BULEN UP975 EZS UL125 UMH UL223 OMDB' },
+      { id: 'rw-79', type: 'rw', airline: 'KLM Royal Dutch', code: 'KLM', callsign: 'KLM 671', flightNo: 'KL671', dep: 'LFPG', depName: 'Paris Charles de Gaulle', arr: 'CYYZ', arrName: 'Toronto Pearson', aircraftIcao: 'MD11', aircraftName: 'McDonnell Douglas MD-11', distanceNm: 3240, blockTime: '08h 05m', cruiseFL: 'FL340 / FL360', rankTag: 'Legendary KLM MD-11 Classic', estFuelKg: 64000, waypoints: 'LFPG EVX UT300 DINIM NAT-B YYR J500 YYZ CYYZ' },
+      { id: 'rw-80', type: 'rw', airline: 'FedEx Express', code: 'FDX', callsign: 'FEDEX 9011', flightNo: 'FX9011', dep: 'VHHH', depName: 'Hong Kong Intl', arr: 'RPLL', arrName: 'Manila Ninoy Aquino', aircraftIcao: 'MD11', aircraftName: 'McDonnell Douglas MD-11', distanceNm: 615, blockTime: '01h 55m', cruiseFL: 'FL350', rankTag: 'Intra-Asia Express MD-11F', estFuelKg: 16500, waypoints: 'VHHH OCEAN V3 ENVAR A461 MNL RPLL' },
+      { id: 'rw-81', type: 'rw', airline: 'Lufthansa Cargo', code: 'GEC', callsign: 'LUFTHANSA CARGO 8390', flightNo: 'LH8390', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'MD11', aircraftName: 'McDonnell Douglas MD-11', distanceNm: 3550, blockTime: '08h 15m', cruiseFL: 'FL350 / FL370', rankTag: 'Frankfurt–Mumbai MD-11F', estFuelKg: 69000, waypoints: 'EDDF NOMBO Y161 SUBEN UL605 BULEN UP975 EZS UL125 DASIS P574 VABB' },
+      { id: 'rw-83', type: 'rw', airline: 'JetBlue Airways', code: 'JBU', callsign: 'JETBLUE 1107', flightNo: 'B61107', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 2999, blockTime: '07h 05m', cruiseFL: 'FL350 / FL370', rankTag: 'Mint Transatlantic A321LR', estFuelKg: 19800, waypoints: 'KJFK DEEZZ MERIT NAT-C DOGAL UL9 CPT EGLL' },
+      { id: 'rw-84', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 1401', flightNo: '6E1401', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'OMDB', arrName: 'Dubai International', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL360', rankTag: 'Busiest India–UAE A321neo', estFuelKg: 8900, waypoints: 'VABB BBB P574 TOTOX P574 SOLUD OMDB' },
+      { id: 'rw-85', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 995', flightNo: 'AI995', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'OMDB', arrName: 'Dubai International', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 1180, blockTime: '03h 15m', cruiseFL: 'FL360', rankTag: 'Delhi–Dubai A321neo Flagship', estFuelKg: 9800, waypoints: 'VIDP DPN G452 TOTOX P574 SOLUD OMDB' },
+      { id: 'rw-86', type: 'rw', airline: 'Cebu Pacific', code: 'CEB', callsign: 'CEBU 301', flightNo: '5J301', dep: 'RPLL', depName: 'Manila Ninoy Aquino', arr: 'VHHH', arrName: 'Hong Kong Intl', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 615, blockTime: '02h 05m', cruiseFL: 'FL360', rankTag: 'Manila–Hong Kong High-Freq', estFuelKg: 5800, waypoints: 'RPLL MNL A461 ENVAR V3 OCEAN VHHH' },
+      { id: 'rw-89', type: 'rw', airline: 'Lufthansa', code: 'DLH', callsign: 'LUFTHANSA 902', flightNo: 'LH902', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 353, blockTime: '01h 35m', cruiseFL: 'FL340', rankTag: 'Core European Hub Shuttle', estFuelKg: 3800, waypoints: 'EDDF TOBAK UN852 RKN UL980 LOGAN EGLL' },
+      { id: 'rw-90', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 304', flightNo: 'BA304', dep: 'EGLL', depName: 'London Heathrow', arr: 'LFPG', arrName: 'Paris Charles de Gaulle', aircraftIcao: 'A320', aircraftName: 'Airbus A320-200', distanceNm: 187, blockTime: '01h 15m', cruiseFL: 'FL250', rankTag: 'Iconic Channel Cross Shuttle', estFuelKg: 2700, waypoints: 'EGLL DET DVR UL9 KONAN LFPG' },
+      { id: 'rw-91', type: 'rw', airline: 'AirAsia', code: 'AXM', callsign: 'ASIAN EXPRESS 502', flightNo: 'AK502', dep: 'WSSS', depName: 'Singapore Changi', arr: 'VTSP', arrName: 'Phuket International', aircraftIcao: 'A320', aircraftName: 'Airbus A320-200', distanceNm: 528, blockTime: '01h 45m', cruiseFL: 'FL340', rankTag: 'Singapore–Phuket Holiday Hop', estFuelKg: 4600, waypoints: 'WSSS AKOMA M754 PUT VTSP' },
+      { id: 'rw-92', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 5312', flightNo: '6E5312', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'VOBL', arrName: 'Bengaluru Kempegowda', aircraftIcao: 'A320', aircraftName: 'Airbus A320-200', distanceNm: 456, blockTime: '01h 35m', cruiseFL: 'FL350', rankTag: 'India Metro Golden Triangle', estFuelKg: 4200, waypoints: 'VABB BBB W15 BIA VOBL' },
+      { id: 'rw-94', type: 'rw', airline: 'flydubai', code: 'FDB', callsign: 'SKYDUBAI 431', flightNo: 'FZ431', dep: 'OMDB', depName: 'Dubai International', arr: 'VIDP', arrName: 'New Delhi Indira Gandhi', aircraftIcao: 'B38M', aircraftName: 'Boeing 737-8 MAX', distanceNm: 1180, blockTime: '03h 15m', cruiseFL: 'FL370', rankTag: 'flydubai MAX 8 Flagship', estFuelKg: 8600, waypoints: 'OMDB DAVUS P574 TOTOX G452 DPN VIDP' },
+      { id: 'rw-95', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 1421', flightNo: 'UA1421', dep: 'KLAX', depName: 'Los Angeles Intl', arr: 'KSFO', arrName: 'San Francisco Intl', aircraftIcao: 'B38M', aircraftName: 'Boeing 737-8 MAX', distanceNm: 293, blockTime: '01h 15m', cruiseFL: 'FL320', rankTag: 'West Coast MAX 8 Shuttle', estFuelKg: 3400, waypoints: 'KLAX VTU RZS J1 LOSTN SFO KSFO' },
+      { id: 'rw-96', type: 'rw', airline: 'Air Canada', code: 'ACA', callsign: 'AIR CANADA 755', flightNo: 'AC755', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'KSFO', arrName: 'San Francisco Intl', aircraftIcao: 'B38M', aircraftName: 'Boeing 737-8 MAX', distanceNm: 1965, blockTime: '05h 10m', cruiseFL: 'FL360 / FL380', rankTag: 'Transcontinental 737 MAX 8', estFuelKg: 13800, waypoints: 'CYYZ AVROS YWT J80 MCI J146 SJC SFO KSFO' },
+      { id: 'rw-97', type: 'rw', airline: 'Akasa Air', code: 'AKJ', callsign: 'AKASA AIR 1104', flightNo: 'QP1104', dep: 'VOBL', depName: 'Bengaluru Kempegowda', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B38M', aircraftName: 'Boeing 737-8 MAX', distanceNm: 456, blockTime: '01h 35m', cruiseFL: 'FL360', rankTag: 'India New-Gen 737 MAX 8', estFuelKg: 4100, waypoints: 'VOBL GOPAS W15 BBB VABB' },
+      { id: 'rw-98', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 401', flightNo: 'QF401', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'NZAA', arrName: 'Auckland International', aircraftIcao: 'B738', aircraftName: 'Boeing 737-800', distanceNm: 1165, blockTime: '03h 15m', cruiseFL: 'FL370', rankTag: 'Trans-Tasman 737-800 Trunk', estFuelKg: 8800, waypoints: 'YSSY SY A346 AA NZAA' },
+      { id: 'rw-99', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 91', flightNo: 'JL091', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'RKSI', arrName: 'Seoul Incheon', aircraftIcao: 'B738', aircraftName: 'Boeing 737-800', distanceNm: 680, blockTime: '02h 20m', cruiseFL: 'FL360', rankTag: 'Northeast Asia 737-800', estFuelKg: 5900, waypoints: 'RJTT HND Y56 KAGIS G585 SEL RKSI' },
+      { id: 'rw-100', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 1288', flightNo: 'DL1288', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'CYYZ', arrName: 'Toronto Pearson', aircraftIcao: 'B738', aircraftName: 'Boeing 737-800', distanceNm: 318, blockTime: '01h 25m', cruiseFL: 'FL300', rankTag: 'Cross-Border 737-800 Shuttle', estFuelKg: 3600, waypoints: 'KJFK GREKI RBV J546 YYZ CYYZ' },
+      { id: 'rw-101', type: 'rw', airline: 'China Southern', code: 'CSN', callsign: 'CHINA SOUTHERN 3097', flightNo: 'CZ3097', dep: 'ZGGG', depName: 'Guangzhou Baiyun', arr: 'RCTP', arrName: 'Taipei Taoyuan', aircraftIcao: 'B738', aircraftName: 'Boeing 737-800', distanceNm: 440, blockTime: '01h 40m', cruiseFL: 'FL330', rankTag: 'Cross-Strait 737-800 Trunk', estFuelKg: 4300, waypoints: 'ZGGG GZH M750 TONGA TPE RCTP' },
+      { id: 'rw-102', type: 'rw', airline: 'Air Canada Express', code: 'JZA', callsign: 'JAZZ 8912', flightNo: 'QK8912', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'CRJ9', aircraftName: 'Bombardier CRJ-900', distanceNm: 318, blockTime: '01h 25m', cruiseFL: 'FL310', rankTag: 'Premier Regional Cross-Border', estFuelKg: 2400, waypoints: 'CYYZ KEPTA RAGID J546 JFK KJFK' },
+      { id: 'rw-103', type: 'rw', airline: 'Lufthansa CityLine', code: 'CLH', callsign: 'HANSALINE 942', flightNo: 'LH942', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'LFPG', arrName: 'Paris Charles de Gaulle', aircraftIcao: 'CRJ9', aircraftName: 'Bombardier CRJ-900', distanceNm: 242, blockTime: '01h 10m', cruiseFL: 'FL280', rankTag: 'High-Frequency Euro Feeder', estFuelKg: 1950, waypoints: 'EDDF TOBAK UN852 AGOPA LFPG' },
+      { id: 'rw-104', type: 'rw', airline: 'Delta Connection', code: 'EDV', callsign: 'ENDEAVOR 4820', flightNo: 'DL4820', dep: 'KLAX', depName: 'Los Angeles Intl', arr: 'KSFO', arrName: 'San Francisco Intl', aircraftIcao: 'CRJ9', aircraftName: 'Bombardier CRJ-900', distanceNm: 293, blockTime: '01h 20m', cruiseFL: 'FL320', rankTag: 'California Regional Shuttle', estFuelKg: 2250, waypoints: 'KLAX VTU RZS J1 LOSTN SFO KSFO' },
+      { id: 'rw-105', type: 'rw', airline: 'British Airways CityFlyer', code: 'CFE', callsign: 'FLYER 441', flightNo: 'BA441', dep: 'EGLL', depName: 'London Heathrow', arr: 'EDDF', arrName: 'Frankfurt am Main', aircraftIcao: 'E190', aircraftName: 'Embraer E190', distanceNm: 353, blockTime: '01h 30m', cruiseFL: 'FL330', rankTag: 'European Executive E190', estFuelKg: 2950, waypoints: 'EGLL DET DVR UL9 KONAN UL607 FFM EDDF' },
+      { id: 'rw-106', type: 'rw', airline: 'Air France Hop', code: 'HOP', callsign: 'AIR HOP 1218', flightNo: 'AF1218', dep: 'LFPG', depName: 'Paris Charles de Gaulle', arr: 'EDDF', arrName: 'Frankfurt am Main', aircraftIcao: 'E190', aircraftName: 'Embraer E190', distanceNm: 242, blockTime: '01h 10m', cruiseFL: 'FL290', rankTag: 'Paris–Frankfurt E190 Shuttle', estFuelKg: 2200, waypoints: 'LFPG LANVI UN857 FFM EDDF' },
+      { id: 'rw-107', type: 'rw', airline: 'Japan Airlines (J-Air)', code: 'JLJ', callsign: 'J-AIR 215', flightNo: 'JL215', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'RJAA', arrName: 'Tokyo Narita Intl', aircraftIcao: 'E190', aircraftName: 'Embraer E190', distanceNm: 33, blockTime: '00h 35m', cruiseFL: 'FL110', rankTag: 'Tokyo Bay Positioning Hop', estFuelKg: 950, waypoints: 'RJTT HND DCT NRT RJAA' },
+      { id: 'rw-108', type: 'rw', airline: 'Air Canada Express', code: 'JZA', callsign: 'JAZZ 7614', flightNo: 'QK7614', dep: 'CYYZ', depName: 'Toronto Pearson', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'DH8D', aircraftName: 'Dash 8 Q400', distanceNm: 318, blockTime: '01h 35m', cruiseFL: 'FL250', rankTag: 'High-Speed Q400 Regional', estFuelKg: 1650, waypoints: 'CYYZ KEPTA RAGID J546 JFK KJFK' },
+      { id: 'rw-109', type: 'rw', airline: 'QantasLink', code: 'QLK', callsign: 'Q-LINK 2040', flightNo: 'QF2040', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'NZAA', arrName: 'Auckland International', aircraftIcao: 'DH8D', aircraftName: 'Dash 8 Q400', distanceNm: 1165, blockTime: '03h 40m', cruiseFL: 'FL250', rankTag: 'Extended Range Q400 Ferry', estFuelKg: 4800, waypoints: 'YSSY SY A346 AA NZAA' },
+      { id: 'rw-110', type: 'rw', airline: 'IndiGo Regional', code: 'IGO', callsign: 'IFLY 7124', flightNo: '6E7124', dep: 'VOBL', depName: 'Bengaluru Kempegowda', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'AT76', aircraftName: 'ATR 72-600', distanceNm: 456, blockTime: '01h 55m', cruiseFL: 'FL220', rankTag: 'Regional Turboprop Trunk', estFuelKg: 1750, waypoints: 'VOBL GOPAS W15 BBB VABB' },
+      { id: 'rw-111', type: 'rw', airline: 'Bangkok Airways', code: 'BKP', callsign: 'BANGKOK AIR 271', flightNo: 'PG271', dep: 'VTBS', depName: 'Bangkok Suvarnabhumi', arr: 'VTSP', arrName: 'Phuket International', aircraftIcao: 'AT76', aircraftName: 'ATR 72-600', distanceNm: 374, blockTime: '01h 35m', cruiseFL: 'FL200', rankTag: 'Thailand Island Hopper ATR', estFuelKg: 1450, waypoints: 'VTBS PASUK G458 PUT VTSP' },
+      { id: 'rw-112', type: 'rw', airline: 'Air New Zealand Link', code: 'RLK', callsign: 'LINK 5112', flightNo: 'NZ5112', dep: 'NZAA', depName: 'Auckland International', arr: 'YSSY', arrName: 'Sydney Kingsford Smith', aircraftIcao: 'AT76', aircraftName: 'ATR 72-600', distanceNm: 1165, blockTime: '04h 15m', cruiseFL: 'FL240', rankTag: 'ATR 72-600 Ferry Mission', estFuelKg: 4200, waypoints: 'NZAA AA A346 SY YSSY' },
+      { id: 'rw-113', type: 'rw', airline: 'Private Executive', code: 'PVT', callsign: 'N930TB', flightNo: 'TB930', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'TBM9', aircraftName: 'Daher TBM 930', distanceNm: 293, blockTime: '01h 05m', cruiseFL: 'FL310', rankTag: 'High-Speed TBM930 Executive', estFuelKg: 380, waypoints: 'KSFO SSTIK LOSTN J1 RZS LAX KLAX' },
+      { id: 'rw-114', type: 'rw', airline: 'Private Executive', code: 'PVT', callsign: 'VT-TBM', flightNo: 'TB108', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'VOBL', arrName: 'Bengaluru Kempegowda', aircraftIcao: 'TBM9', aircraftName: 'Daher TBM 930', distanceNm: 456, blockTime: '01h 30m', cruiseFL: 'FL310', rankTag: 'Fast Single-Engine Turboprop', estFuelKg: 540, waypoints: 'VABB BBB W15 BIA VOBL' },
+      { id: 'rw-115', type: 'rw', airline: 'Flight Academy VFR', code: 'VFR', callsign: 'N172SP', flightNo: 'C172A', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'C172', aircraftName: 'Cessna 172 Skyhawk', distanceNm: 293, blockTime: '02h 30m', cruiseFL: 'FL095', rankTag: 'California Coast VFR Scenic', estFuelKg: 110, waypoints: 'KSFO DCT SNS DCT SBP DCT SBA DCT KLAX' },
+      { id: 'rw-116', type: 'rw', airline: 'Flight Academy VFR', code: 'VFR', callsign: 'G-CESS', flightNo: 'C172B', dep: 'EGLL', depName: 'London Heathrow', arr: 'LFPG', arrName: 'Paris Charles de Gaulle', aircraftIcao: 'C172', aircraftName: 'Cessna 172 Skyhawk', distanceNm: 187, blockTime: '01h 40m', cruiseFL: 'FL085', rankTag: 'English Channel VFR Crossing', estFuelKg: 82, waypoints: 'EGLL DCT DVR DCT ABB DCT LFPG' },
+      { id: 'rw-117', type: 'rw', airline: 'US Air Force AMC', code: 'RCH', callsign: 'REACH 402', flightNo: 'RCH402', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'OTHH', arrName: 'Doha Hamad Intl', aircraftIcao: 'C17', aircraftName: 'Boeing C-17 Globemaster III', distanceNm: 2480, blockTime: '05h 55m', cruiseFL: 'FL330 / FL350', rankTag: 'Strategic Airlift Corridor', estFuelKg: 54000, waypoints: 'EDDF SOBRA UL603 BULEN UP975 EZS UL125 BAH OTHH' },
+      { id: 'rw-118', type: 'rw', airline: 'Royal Air Force', code: 'RRR', callsign: 'ASCOT 6612', flightNo: 'RR6612', dep: 'EGLL', depName: 'London Heathrow', arr: 'OMDB', arrName: 'Dubai International', aircraftIcao: 'C17', aircraftName: 'Boeing C-17 Globemaster III', distanceNm: 2968, blockTime: '07h 05m', cruiseFL: 'FL340 / FL360', rankTag: 'RAF Heavy Airlift Mission', estFuelKg: 64000, waypoints: 'EGLL DVR UL9 KONAN UL605 BULEN UL125 UMH UL223 OMDB' },
+      { id: 'rw-119', type: 'rw', airline: 'Indian Air Force', code: 'IFC', callsign: 'GAJRAJ 81', flightNo: 'IAF81', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VOBL', arrName: 'Bengaluru Kempegowda', aircraftIcao: 'C17', aircraftName: 'Boeing C-17 Globemaster III', distanceNm: 935, blockTime: '02h 20m', cruiseFL: 'FL350', rankTag: 'Heavy Tactical Transport', estFuelKg: 24000, waypoints: 'VIDP DPN W20 BPL W19 BIA VOBL' },
+      { id: 'rw-120', type: 'rw', airline: 'US Navy Strike Fighter', code: 'NAVY', callsign: 'VFA 41', flightNo: 'NAVY41', dep: 'KLAX', depName: 'Los Angeles Intl', arr: 'KSFO', arrName: 'San Francisco Intl', aircraftIcao: 'F18', aircraftName: 'Boeing F/A-18E Super Hornet', distanceNm: 293, blockTime: '00h 40m', cruiseFL: 'FL350', rankTag: 'Pacific Coast Supersonic Transit', estFuelKg: 3800, waypoints: 'KLAX VTU RZS J1 LOSTN KSFO' },
+      { id: 'rw-121', type: 'rw', airline: 'US Navy Strike Fighter', code: 'NAVY', callsign: 'VFA 102', flightNo: 'NAVY102', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'RKSI', arrName: 'Seoul Incheon', aircraftIcao: 'F18', aircraftName: 'Boeing F/A-18E Super Hornet', distanceNm: 680, blockTime: '01h 10m', cruiseFL: 'FL390', rankTag: 'East Asia Tactical Ferry', estFuelKg: 5900, waypoints: 'RJTT HND Y56 KAGIS G585 SEL RKSI' },
+      { id: 'rw-122', type: 'rw', airline: 'US Air Force Tactical', code: 'AF', callsign: 'RAPTOR 01', flightNo: 'FF01', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'F22', aircraftName: 'Lockheed Martin F-22 Raptor', distanceNm: 2999, blockTime: '03h 15m', cruiseFL: 'FL510', rankTag: 'Mach 1.8 Supercruise Crossing', estFuelKg: 7900, waypoints: 'KJFK DEEZZ MERIT NAT-B DOGAL UL9 CPT EGLL' },
+      { id: 'rw-123', type: 'rw', airline: 'US Air Force Tactical', code: 'AF', callsign: 'RAPTOR 11', flightNo: 'FF11', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'RJAA', arrName: 'Tokyo Narita Intl', aircraftIcao: 'F22', aircraftName: 'Lockheed Martin F-22 Raptor', distanceNm: 4442, blockTime: '04h 50m', cruiseFL: 'FL530', rankTag: 'Pacific Raptor Deployment', estFuelKg: 8100, waypoints: 'KSFO PORTE ENI G215 SHEMYA OTR5 CVC RJAA' },
+      { id: 'rw-124', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 21', flightNo: 'SQ21', dep: 'KEWR', depName: 'Newark Liberty Intl', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 8270, blockTime: '18h 30m', cruiseFL: 'FL370 / FL410', rankTag: 'Transatlantic ULH • A359', estFuelKg: 105800, waypoints: 'KEWR BETTE N305A ELSIR NAT-D GISTI L507 VPL WSSS' },
+      { id: 'rw-125', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 7', flightNo: 'QF007', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'KDFW', arrName: 'Dallas Fort Worth Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 7455, blockTime: '15h 25m', cruiseFL: 'FL360 / FL400', rankTag: 'Transpacific A380 Long Haul', estFuelKg: 202000, waypoints: 'YSSY ENTRA B578 NAN A579 HNL R464 DFW KDFW' },
+      { id: 'rw-126', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 777', flightNo: 'QR777', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'KDFW', arrName: 'Dallas Fort Worth Intl', aircraftIcao: 'B77L', aircraftName: 'Boeing 777-200LR', distanceNm: 7220, blockTime: '16h 10m', cruiseFL: 'FL350 / FL390', rankTag: 'Middle East Texas ULH', estFuelKg: 139000, waypoints: 'OTHH ALVEN M430 NOBAT NAT-B YYR J500 DFW KDFW' },
+      { id: 'rw-127', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 231', flightNo: 'EK231', dep: 'OMDB', depName: 'Dubai International', arr: 'KIAD', arrName: 'Washington Dulles Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6135, blockTime: '14h 15m', cruiseFL: 'FL360 / FL400', rankTag: 'Gulf Capital A380 Flagship', estFuelKg: 176000, waypoints: 'OMDB DAVMO UL223 UMH NAT-B YYR J500 IAD KIAD' },
+      { id: 'rw-128', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 179', flightNo: 'AI179', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6780, blockTime: '15h 20m', cruiseFL: 'FL340 / FL360', rankTag: 'Mumbai JFK Nonstop Flagship', estFuelKg: 129000, waypoints: 'VABB ANOLI P574 TOTOX UL223 BAKUR NAT-C EBONY KJFK' },
+      { id: 'rw-129', type: 'rw', airline: 'EVA Air', code: 'EVA', callsign: 'EVA 67', flightNo: 'BR067', dep: 'RCTP', depName: 'Taipei Taoyuan', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5300, blockTime: '13h 40m', cruiseFL: 'FL350 / FL390', rankTag: 'Taipei London 777-300ER', estFuelKg: 109000, waypoints: 'RCTP ANPOG M750 BKK L507 DASIS UL980 LOGAN EGLL' },
+      { id: 'rw-130', type: 'rw', airline: 'Korean Air', code: 'KAL', callsign: 'KOREANAIR 901', flightNo: 'KE901', dep: 'RKSI', depName: 'Seoul Incheon', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 4780, blockTime: '13h 20m', cruiseFL: 'FL340 / FL380', rankTag: 'Incheon Heathrow Long Haul', estFuelKg: 102000, waypoints: 'RKSI OLMEN G597 GOC R220 POLAR-2 BIKF UP60 LOGAN EGLL' },
+      { id: 'rw-131', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 62', flightNo: 'JL062', dep: 'RJTT', depName: 'Tokyo Haneda', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 4755, blockTime: '10h 30m', cruiseFL: 'FL370 / FL410', rankTag: 'Haneda LAX A350-1000', estFuelKg: 79000, waypoints: 'RJTT SEKIY OTR11 CALMA J501 SFO J1 LAX KLAX' },
+      { id: 'rw-132', type: 'rw', airline: 'Etihad Airways', code: 'ETD', callsign: 'ETIHAD 101', flightNo: 'EY101', dep: 'OMAA', depName: 'Abu Dhabi Zayed Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 5955, blockTime: '14h 10m', cruiseFL: 'FL360 / FL400', rankTag: 'Abu Dhabi JFK A350-1000', estFuelKg: 101000, waypoints: 'OMAA DAVMO UL223 UMH UL125 BAKUR NAT-B EBONY KJFK' },
+      { id: 'rw-133', type: 'rw', airline: 'KLM Royal Dutch', code: 'KLM', callsign: 'KLM 641', flightNo: 'KL641', dep: 'EHAM', depName: 'Amsterdam Schiphol', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 3160, blockTime: '08h 10m', cruiseFL: 'FL350 / FL390', rankTag: 'Amsterdam JFK Daily Trunk', estFuelKg: 54500, waypoints: 'EHAM ARNEM UL603 DOGAL NAT-B EBONY KJFK' },
+      { id: 'rw-134', type: 'rw', airline: 'Turkish Airlines', code: 'THY', callsign: 'TURKISH 1', flightNo: 'TK001', dep: 'LTFM', depName: 'Istanbul Airport', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 4330, blockTime: '10h 35m', cruiseFL: 'FL370 / FL390', rankTag: 'Istanbul JFK A350-900', estFuelKg: 63500, waypoints: 'LTFM SUBEN UL605 BULEN NAT-C EBONY KJFK' },
+      { id: 'rw-135', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 889', flightNo: 'UA889', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 7340, blockTime: '16h 35m', cruiseFL: 'FL370 / FL410', rankTag: 'SFO Singapore Dreamliner ULH', estFuelKg: 94000, waypoints: 'KSFO PORTE ENI G215 SHEMYA M750 VPL WSSS' },
+      { id: 'rw-136', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 510', flightNo: 'AI510', dep: 'VOBL', depName: 'Bengaluru Kempegowda', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 4335, blockTime: '10h 30m', cruiseFL: 'FL380 / FL400', rankTag: 'Bengaluru London A350-900', estFuelKg: 62000, waypoints: 'VOBL GUNIM P762 TOTOX UL223 DASIS UL602 RKN UL980 LOGAN EGLL' },
+      { id: 'rw-137', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 1063', flightNo: '6E1063', dep: 'VABB', depName: 'Mumbai Chhatrapati Shivaji', arr: 'VTBS', arrName: 'Bangkok Suvarnabhumi', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 1625, blockTime: '04h 20m', cruiseFL: 'FL370', rankTag: 'Mumbai Bangkok A321neo', estFuelKg: 11200, waypoints: 'VABB TELEM P762 BBI L507 BKK VTBS' },
+      { id: 'rw-138', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 295', flightNo: 'DL295', dep: 'KATL', depName: 'Atlanta Hartsfield-Jackson', arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 5955, blockTime: '14h 15m', cruiseFL: 'FL370 / FL410', rankTag: 'World Busiest Hub Ultra Long Haul', estFuelKg: 89000, waypoints: 'KATL NASSA J40 YEG NCA20 BRW R220 GOC Y108 CREAM RJTT' },
+      { id: 'rw-139', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 200', flightNo: 'DL200', dep: 'KATL', depName: 'Atlanta Hartsfield-Jackson', arr: 'FAOR', arrName: 'Johannesburg O.R. Tambo Intl', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 7335, blockTime: '15h 40m', cruiseFL: 'FL370 / FL410', rankTag: 'Transatlantic–Africa Nonstop A359', estFuelKg: 102000, waypoints: 'KATL NASSA J40 ACK NAT-E BIKF DCT KENET UA405 JSV FAOR' },
+      { id: 'rw-140', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 30', flightNo: 'DL030', dep: 'KATL', depName: 'Atlanta Hartsfield-Jackson', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B763', aircraftName: 'Boeing 767-300ER', distanceNm: 3655, blockTime: '08h 10m', cruiseFL: 'FL350 / FL370', rankTag: 'Atlanta–London Flagship Trunk', estFuelKg: 49500, waypoints: 'KATL NASSA J40 ACK NAT-C DOGAL UL9 CPT EGLL' },
+      { id: 'rw-141', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 104', flightNo: 'DL104', dep: 'KATL', depName: 'Atlanta Hartsfield-Jackson', arr: 'SBGR', arrName: 'São Paulo/Guarulhos Intl', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 4050, blockTime: '09h 25m', cruiseFL: 'FL370 / FL390', rankTag: 'Americas North–South Trunk', estFuelKg: 61000, waypoints: 'KATL NASSA J40 MIA UL300 BCO SBGR' },
+      { id: 'rw-142', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 881', flightNo: 'UA881', dep: 'KORD', depName: "Chicago O'Hare International", arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 5460, blockTime: '13h 05m', cruiseFL: 'FL360 / FL400', rankTag: 'Chicago–Tokyo Pacific Flagship', estFuelKg: 79000, waypoints: 'KORD BAE J32 YEG NCA20 BRW R220 GOC Y108 CREAM RJTT' },
+      { id: 'rw-143', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 944', flightNo: 'UA944', dep: 'KORD', depName: "Chicago O'Hare International", arr: 'EDDF', arrName: 'Frankfurt am Main', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 3770, blockTime: '08h 25m', cruiseFL: 'FL370 / FL390', rankTag: 'Star Alliance Transatlantic Hub', estFuelKg: 54000, waypoints: 'KORD YYZ J546 YYR NAT-C DOGAL UL602 RKN EDDF' },
+      { id: 'rw-144', type: 'rw', airline: 'American Airlines', code: 'AAL', callsign: 'AMERICAN 86', flightNo: 'AA086', dep: 'KORD', depName: "Chicago O'Hare International", arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 3435, blockTime: '07h 45m', cruiseFL: 'FL370 / FL390', rankTag: 'Oneworld Chicago–London Trunk', estFuelKg: 49800, waypoints: 'KORD YYZ J546 YYR NAT-B DOGAL UL9 CPT EGLL' },
+      { id: 'rw-145', type: 'rw', airline: 'American Airlines', code: 'AAL', callsign: 'AMERICAN 175', flightNo: 'AA175', dep: 'KDFW', depName: 'Dallas/Fort Worth Intl', arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5580, blockTime: '13h 20m', cruiseFL: 'FL340 / FL380', rankTag: 'DFW Super-Hub Pacific Flagship', estFuelKg: 108000, waypoints: 'KDFW TTT J25 SEA J501 ANC OTR5 CVC RJTT' },
+      { id: 'rw-146', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 8', flightNo: 'QF008', dep: 'KDFW', depName: 'Dallas/Fort Worth Intl', arr: 'YSSY', arrName: 'Sydney Kingsford Smith', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 7454, blockTime: '16h 55m', cruiseFL: 'FL360 / FL400', rankTag: 'World Famous A380 Ultra Long Haul', estFuelKg: 218000, waypoints: 'KDFW TTT J25 LAX R464 HNL A579 NAN B578 ENTRA YSSY' },
+      { id: 'rw-147', type: 'rw', airline: 'American Airlines', code: 'AAL', callsign: 'AMERICAN 50', flightNo: 'AA050', dep: 'KDFW', depName: 'Dallas/Fort Worth Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 4125, blockTime: '09h 10m', cruiseFL: 'FL350 / FL390', rankTag: 'Texas–UK Flagship 777-300ER', estFuelKg: 76000, waypoints: 'KDFW TTT J25 JFK NAT-C DOGAL UL9 CPT EGLL' },
+      { id: 'rw-148', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 27', flightNo: 'UA027', dep: 'KDEN', depName: 'Denver International', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 4065, blockTime: '09h 05m', cruiseFL: 'FL370 / FL410', rankTag: 'High-Altitude 5,434ft Transatlantic', estFuelKg: 58500, waypoints: 'KDEN DEN J146 YYZ NAT-B DOGAL UL9 CPT EGLL' },
+      { id: 'rw-149', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 143', flightNo: 'UA143', dep: 'KDEN', depName: 'Denver International', arr: 'RJAA', arrName: 'Tokyo Narita Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 5045, blockTime: '12h 10m', cruiseFL: 'FL360 / FL400', rankTag: 'Mile-High City Pacific Nonstop', estFuelKg: 72500, waypoints: 'KDEN DEN J146 SEA J501 ANC OTR5 CVC RJAA' },
+      { id: 'rw-150', type: 'rw', airline: 'Lufthansa', code: 'DLH', callsign: 'LUFTHANSA 446', flightNo: 'LH446', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'KDEN', arrName: 'Denver International', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 4370, blockTime: '10h 15m', cruiseFL: 'FL370 / FL390', rankTag: 'Europe–Rockies A350-900', estFuelKg: 64000, waypoints: 'EDDF TOBAK UN852 LAM NAT-B YYR J500 DEN KDEN' },
+      { id: 'rw-151', type: 'rw', airline: 'KLM Royal Dutch', code: 'KLM', callsign: 'KLM 871', flightNo: 'KL871', dep: 'EHAM', depName: 'Amsterdam Schiphol', arr: 'VIDP', arrName: 'New Delhi Indira Gandhi', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 3435, blockTime: '07h 55m', cruiseFL: 'FL350 / FL370', rankTag: 'Schiphol–Delhi Royal Dutch Flagship', estFuelKg: 66000, waypoints: 'EHAM ANDIK UL602 BULEN N644 ASARI M890 VIDP' },
+      { id: 'rw-152', type: 'rw', airline: 'KLM Royal Dutch', code: 'KLM', callsign: 'KLM 641', flightNo: 'KL641', dep: 'EHAM', depName: 'Amsterdam Schiphol', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 3165, blockTime: '07h 50m', cruiseFL: 'FL370 / FL390', rankTag: 'KLM 787-10 Transatlantic Trunk', estFuelKg: 46500, waypoints: 'EHAM ANDIK UL602 LAM NAT-C EBONY KJFK' },
+      { id: 'rw-153', type: 'rw', airline: 'KLM Royal Dutch', code: 'KLM', callsign: 'KLM 785', flightNo: 'KL785', dep: 'EHAM', depName: 'Amsterdam Schiphol', arr: 'TNCM', arrName: 'St. Maarten Princess Juliana', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 3745, blockTime: '09h 10m', cruiseFL: 'FL370 / FL390', rankTag: 'Famous Maho Beach Widebody Approach', estFuelKg: 57000, waypoints: 'EHAM ANDIK UL602 LAM NAT-D PJM TNCM' },
+      { id: 'rw-154', type: 'rw', airline: 'KLM Royal Dutch', code: 'KLM', callsign: 'KLM 809', flightNo: 'KL809', dep: 'EHAM', depName: 'Amsterdam Schiphol', arr: 'WMKK', arrName: 'Kuala Lumpur International', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5525, blockTime: '12h 15m', cruiseFL: 'FL350 / FL390', rankTag: 'Europe–ASEAN KLM Long Haul', estFuelKg: 104000, waypoints: 'EHAM ANDIK UL602 BULEN N644 LEMOD P628 PIBOS WMKK' },
+      { id: 'rw-155', type: 'rw', airline: 'Turkish Airlines', code: 'THY', callsign: 'TURKISH 1', flightNo: 'TK001', dep: 'LTFM', depName: 'Istanbul Airport', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 4335, blockTime: '10h 35m', cruiseFL: 'FL340 / FL380', rankTag: 'Istanbul Mega-Hub Transatlantic', estFuelKg: 82000, waypoints: 'LTFM VADEN UL607 KONAN UL9 CPT NAT-B EBONY KJFK' },
+      { id: 'rw-156', type: 'rw', airline: 'Turkish Airlines', code: 'THY', callsign: 'TURKISH 720', flightNo: 'TK720', dep: 'LTFM', depName: 'Istanbul Airport', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 2605, blockTime: '06h 15m', cruiseFL: 'FL370 / FL390', rankTag: 'Istanbul–Mumbai Trunk', estFuelKg: 48000, waypoints: 'LTFM RIVET UL125 UMH UL223 DASIS P574 VABB' },
+      { id: 'rw-157', type: 'rw', airline: 'Turkish Airlines', code: 'THY', callsign: 'TURKISH 54', flightNo: 'TK054', dep: 'LTFM', depName: 'Istanbul Airport', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 4675, blockTime: '10h 45m', cruiseFL: 'FL370 / FL390', rankTag: 'Bosphorus–Singapore Dreamliner', estFuelKg: 66000, waypoints: 'LTFM RIVET UL125 DASIS P574 BBI P628 VPL WSSS' },
+      { id: 'rw-158', type: 'rw', airline: 'Turkish Airlines', code: 'THY', callsign: 'TURKISH 15', flightNo: 'TK015', dep: 'LTFM', depName: 'Istanbul Airport', arr: 'SBGR', arrName: 'São Paulo/Guarulhos Intl', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 5710, blockTime: '13h 25m', cruiseFL: 'FL370 / FL410', rankTag: 'Istanbul–South America A359', estFuelKg: 84000, waypoints: 'LTFM VADEN UL607 TLD UN857 BCO SBGR' },
+      { id: 'rw-159', type: 'rw', airline: 'Iberia', code: 'IBE', callsign: 'IBERIA 6845', flightNo: 'IB6845', dep: 'LEMD', depName: 'Madrid Adolfo Suárez Barajas', arr: 'SBGR', arrName: 'São Paulo/Guarulhos Intl', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 4525, blockTime: '10h 50m', cruiseFL: 'FL370 / FL410', rankTag: 'Europe–Latin America Flagship', estFuelKg: 67500, waypoints: 'LEMD TLD UN857 GCRR UN873 BCO SBGR' },
+      { id: 'rw-160', type: 'rw', airline: 'Iberia', code: 'IBE', callsign: 'IBERIA 6833', flightNo: 'IB6833', dep: 'LEMD', depName: 'Madrid Adolfo Suárez Barajas', arr: 'SCEL', arrName: 'Santiago Arturo Merino Benítez', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 5785, blockTime: '13h 35m', cruiseFL: 'FL370 / FL410', rankTag: 'Iberia Andes Ultra Long Haul', estFuelKg: 86000, waypoints: 'LEMD TLD UN857 BCO UL300 AMB SCEL' },
+      { id: 'rw-161', type: 'rw', airline: 'Iberia', code: 'IBE', callsign: 'IBERIA 6251', flightNo: 'IB6251', dep: 'LEMD', depName: 'Madrid Adolfo Suárez Barajas', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 3115, blockTime: '08h 05m', cruiseFL: 'FL360 / FL380', rankTag: 'Madrid–New York Daily A330', estFuelKg: 47000, waypoints: 'LEMD RBO UN867 DINIM NAT-D EBONY KJFK' },
+      { id: 'rw-162', type: 'rw', airline: 'Air China', code: 'CCA', callsign: 'AIR CHINA 981', flightNo: 'CA981', dep: 'ZBAA', depName: 'Beijing Capital International', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B748', aircraftName: 'Boeing 747-8 Intercontinental', distanceNm: 5935, blockTime: '13h 55m', cruiseFL: 'FL350 / FL390', rankTag: 'Beijing–NYC B747-8 Polar Flagship', estFuelKg: 138000, waypoints: 'ZBAA BOTPU A575 KAGIS NOPAC ANC J502 JFK KJFK' },
+      { id: 'rw-163', type: 'rw', airline: 'Air China', code: 'CCA', callsign: 'AIR CHINA 937', flightNo: 'CA937', dep: 'ZBAA', depName: 'Beijing Capital International', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 4410, blockTime: '10h 35m', cruiseFL: 'FL340 / FL380', rankTag: 'Beijing–Heathrow 777-300ER', estFuelKg: 84000, waypoints: 'ZBAA BOTPU A575 KOLJA M864 RKN UL980 LOGAN EGLL' },
+      { id: 'rw-164', type: 'rw', airline: 'China Eastern', code: 'CES', callsign: 'CHINA EASTERN 587', flightNo: 'MU587', dep: 'ZSPD', depName: 'Shanghai Pudong International', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 6410, blockTime: '14h 50m', cruiseFL: 'FL340 / FL380', rankTag: 'Shanghai–New York Polar Nonstop', estFuelKg: 122000, waypoints: 'ZSPD LAMEN A593 KAGIS NOPAC ANC J502 JFK KJFK' },
+      { id: 'rw-165', type: 'rw', airline: 'China Eastern', code: 'CES', callsign: 'CHINA EASTERN 551', flightNo: 'MU551', dep: 'ZSPD', depName: 'Shanghai Pudong International', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 4985, blockTime: '11h 55m', cruiseFL: 'FL350 / FL390', rankTag: 'Shanghai–London 777-300ER', estFuelKg: 95000, waypoints: 'ZSPD DUMET A575 KOLJA M864 RKN UL980 LOGAN EGLL' },
+      { id: 'rw-166', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 400', flightNo: 'QF400', dep: 'YMML', depName: 'Melbourne Tullamarine', arr: 'YSSY', arrName: 'Sydney Kingsford Smith', aircraftIcao: 'B738', aircraftName: 'Boeing 737-800', distanceNm: 381, blockTime: '01h 25m', cruiseFL: 'FL350', rankTag: 'World Top-5 Busiest Domestic Corridor', estFuelKg: 3900, waypoints: 'YMML DOSEL H129 SY YSSY' },
+      { id: 'rw-167', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 93', flightNo: 'QF093', dep: 'YMML', depName: 'Melbourne Tullamarine', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 6890, blockTime: '14h 35m', cruiseFL: 'FL370 / FL410', rankTag: 'Melbourne–LA Transpacific Dreamliner', estFuelKg: 92000, waypoints: 'YMML DOSEL H129 ENTRA B578 NAN A579 HNL R464 KLAX' },
+      { id: 'rw-168', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 406', flightNo: 'EK406', dep: 'OMDB', depName: 'Dubai International', arr: 'YMML', arrName: 'Melbourne Tullamarine', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6290, blockTime: '13h 30m', cruiseFL: 'FL370 / FL410', rankTag: 'Dubai–Melbourne A380 Flagship', estFuelKg: 179000, waypoints: 'OMDB LUDID M677 BISET P762 WSSS G580 LIZZI YMML' },
+      { id: 'rw-169', type: 'rw', airline: 'Etihad Airways', code: 'ETD', callsign: 'ETIHAD 11', flightNo: 'EY011', dep: 'OMAA', depName: 'Abu Dhabi Zayed International', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 2975, blockTime: '07h 25m', cruiseFL: 'FL380 / FL400', rankTag: 'Etihad A380 Residence Flagship', estFuelKg: 91000, waypoints: 'OMAA VAXIM UL223 UMH UL125 REDFA UL980 LOGAN EGLL' },
+      { id: 'rw-170', type: 'rw', airline: 'Etihad Airways', code: 'ETD', callsign: 'ETIHAD 101', flightNo: 'EY101', dep: 'OMAA', depName: 'Abu Dhabi Zayed International', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'A35K', aircraftName: 'Airbus A350-1000', distanceNm: 5955, blockTime: '14h 10m', cruiseFL: 'FL360 / FL400', rankTag: 'Abu Dhabi–NYC A350-1000', estFuelKg: 101000, waypoints: 'OMAA VAXIM UL223 UMH UL125 BAKUR NAT-B EBONY KJFK' },
+      { id: 'rw-171', type: 'rw', airline: 'Etihad Airways', code: 'ETD', callsign: 'ETIHAD 206', flightNo: 'EY206', dep: 'OMAA', depName: 'Abu Dhabi Zayed International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 1065, blockTime: '03h 00m', cruiseFL: 'FL390', rankTag: 'Zayed Intl–Mumbai Trunk', estFuelKg: 18200, waypoints: 'OMAA KANIP P574 BISET VABB' },
+      { id: 'rw-172', type: 'rw', airline: 'Saudia', code: 'SVA', callsign: 'SAUDIA 21', flightNo: 'SV021', dep: 'OEJN', depName: 'Jeddah King Abdulaziz Intl', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5525, blockTime: '13h 15m', cruiseFL: 'FL340 / FL380', rankTag: 'Red Sea–New York Nonstop', estFuelKg: 106000, waypoints: 'OEJN JD N318 CVO UL607 KONAN UL9 CPT NAT-B KJFK' },
+      { id: 'rw-173', type: 'rw', airline: 'Saudia', code: 'SVA', callsign: 'SAUDIA 758', flightNo: 'SV758', dep: 'OEJN', depName: 'Jeddah King Abdulaziz Intl', arr: 'VIDP', arrName: 'New Delhi Indira Gandhi', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 2035, blockTime: '05h 05m', cruiseFL: 'FL370 / FL390', rankTag: 'Jeddah–Delhi Major Trunk', estFuelKg: 39000, waypoints: 'OEJN JD N563 BAH P574 TOTOX G452 DPN VIDP' },
+      { id: 'rw-174', type: 'rw', airline: 'Saudia', code: 'SVA', callsign: 'SAUDIA 111', flightNo: 'SV111', dep: 'OERK', depName: 'Riyadh King Khalid Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 2670, blockTime: '06h 55m', cruiseFL: 'FL380 / FL400', rankTag: 'Riyadh–London 787-10 Flagship', estFuelKg: 41500, waypoints: 'OERK KIA N563 UL223 UMH UL125 REDFA UL980 LOGAN EGLL' },
+      { id: 'rw-175', type: 'rw', airline: 'Saudia', code: 'SVA', callsign: 'SAUDIA 1040', flightNo: 'SV1040', dep: 'OERK', depName: 'Riyadh King Khalid Intl', arr: 'OEJN', arrName: 'Jeddah King Abdulaziz Intl', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 460, blockTime: '01h 40m', cruiseFL: 'FL360', rankTag: 'World Busiest Domestic Widebody Trunk', estFuelKg: 11200, waypoints: 'OERK KIA N563 JD OEJN' },
+      { id: 'rw-176', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 544', flightNo: 'EK544', dep: 'OMDB', depName: 'Dubai International', arr: 'VOMM', arrName: 'Chennai International', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 1585, blockTime: '04h 05m', cruiseFL: 'FL370 / FL390', rankTag: 'Dubai–Chennai Heavy Trunk', estFuelKg: 31000, waypoints: 'OMDB LUDID M677 BISET W15 MMV VOMM' },
+      { id: 'rw-177', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 528', flightNo: 'SQ528', dep: 'WSSS', depName: 'Singapore Changi', arr: 'VOMM', arrName: 'Chennai International', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 1575, blockTime: '04h 10m', cruiseFL: 'FL380', rankTag: 'Singapore–Chennai A350 Trunk', estFuelKg: 25500, waypoints: 'WSSS AKOMA M754 P762 MMV VOMM' },
+      { id: 'rw-178', type: 'rw', airline: 'IndiGo', code: 'IGO', callsign: 'IFLY 2514', flightNo: '6E2514', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VECC', arrName: 'Kolkata Netaji Subhas Chandra Bose', aircraftIcao: 'A21N', aircraftName: 'Airbus A321neo', distanceNm: 708, blockTime: '02h 15m', cruiseFL: 'FL370', rankTag: 'Delhi–Kolkata Metro Trunk', estFuelKg: 6200, waypoints: 'VIDP KKJ A791 CEA VECC' },
+      { id: 'rw-179', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 540', flightNo: 'QR540', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'VECC', arrName: 'Kolkata Netaji Subhas Chandra Bose', aircraftIcao: 'B788', aircraftName: 'Boeing 787-8 Dreamliner', distanceNm: 2090, blockTime: '05h 05m', cruiseFL: 'FL390', rankTag: 'Doha–Kolkata Dreamliner', estFuelKg: 29500, waypoints: 'OTHH ALVEN P574 BBI A791 CEA VECC' },
+      { id: 'rw-180', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 277', flightNo: 'BA277', dep: 'EGLL', depName: 'London Heathrow', arr: 'VOHS', arrName: 'Hyderabad Rajiv Gandhi Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 4185, blockTime: '09h 45m', cruiseFL: 'FL370 / FL390', rankTag: 'London–Hyderabad Dreamliner', estFuelKg: 58000, waypoints: 'EGLL DVR UL9 KONAN UL607 AMASI UL125 DASIS P574 HIA VOHS' },
+      { id: 'rw-181', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 526', flightNo: 'EK526', dep: 'OMDB', depName: 'Dubai International', arr: 'VOHS', arrName: 'Hyderabad Rajiv Gandhi Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 1375, blockTime: '03h 35m', cruiseFL: 'FL370 / FL390', rankTag: 'Dubai–Hyderabad 777-300ER', estFuelKg: 27500, waypoints: 'OMDB LUDID M677 BISET W19 HIA VOHS' },
+      { id: 'rw-182', type: 'rw', airline: 'Malaysia Airlines', code: 'MAS', callsign: 'MALAYSIAN 2', flightNo: 'MH002', dep: 'WMKK', depName: 'Kuala Lumpur International', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 5710, blockTime: '13h 15m', cruiseFL: 'FL360 / FL400', rankTag: 'KL–London Flagship A350-900', estFuelKg: 84000, waypoints: 'WMKK PIBOS M754 BBI P574 DASIS UL980 LOGAN EGLL' },
+      { id: 'rw-183', type: 'rw', airline: 'AirAsia', code: 'AXM', callsign: 'ASIAN EXPRESS 102', flightNo: 'AK102', dep: 'WMKK', depName: 'Kuala Lumpur International', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 160, blockTime: '01h 05m', cruiseFL: 'FL250', rankTag: 'World #1 Busiest Intl Route', estFuelKg: 2600, waypoints: 'WMKK PIBOS DCT AKOMA WSSS' },
+      { id: 'rw-184', type: 'rw', airline: 'Garuda Indonesia', code: 'GIA', callsign: 'INDONESIA 874', flightNo: 'GA874', dep: 'WIII', depName: 'Jakarta Soekarno-Hatta Intl', arr: 'RJTT', arrName: 'Tokyo Haneda', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 3130, blockTime: '07h 25m', cruiseFL: 'FL370 / FL390', rankTag: 'Jakarta–Tokyo Flagship 777W', estFuelKg: 59000, waypoints: 'WIII CKG G580 WSSS M750 KAGIS Y20 CREAM RJTT' },
+      { id: 'rw-185', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 956', flightNo: 'SQ956', dep: 'WIII', depName: 'Jakarta Soekarno-Hatta Intl', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'A359', aircraftName: 'Airbus A350-900', distanceNm: 476, blockTime: '01h 45m', cruiseFL: 'FL350', rankTag: 'World Top-3 Busiest Intl Shuttle', estFuelKg: 9800, waypoints: 'WIII CKG G580 PASPU WSSS' },
+      { id: 'rw-186', type: 'rw', airline: 'LATAM Brasil', code: 'TAM', callsign: 'TAM 8080', flightNo: 'LA8080', dep: 'SBGR', depName: 'São Paulo/Guarulhos Intl', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5110, blockTime: '11h 35m', cruiseFL: 'FL350 / FL390', rankTag: 'South America–UK Flagship', estFuelKg: 97000, waypoints: 'SBGR BCO UN857 GCRR UN873 TLD UN867 CPT EGLL' },
+      { id: 'rw-187', type: 'rw', airline: 'Emirates', code: 'UAE', callsign: 'EMIRATES 261', flightNo: 'EK261', dep: 'OMDB', depName: 'Dubai International', arr: 'SBGR', arrName: 'São Paulo/Guarulhos Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 6600, blockTime: '14h 50m', cruiseFL: 'FL360 / FL400', rankTag: 'Only A380 to South America', estFuelKg: 192000, waypoints: 'OMDB BAH N563 CVO UL607 GCRR UN857 BCO SBGR' },
+      { id: 'rw-188', type: 'rw', airline: 'LATAM Airlines', code: 'LAN', callsign: 'LAN CHILE 500', flightNo: 'LA500', dep: 'SCEL', depName: 'Santiago Arturo Merino Benítez', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 4445, blockTime: '10h 35m', cruiseFL: 'FL370 / FL410', rankTag: 'Santiago–New York Dreamliner', estFuelKg: 64000, waypoints: 'SCEL AMB UL300 MIA J55 JFK KJFK' },
+      { id: 'rw-189', type: 'rw', airline: 'Qantas', code: 'QFA', callsign: 'QANTAS 27', flightNo: 'QF027', dep: 'YSSY', depName: 'Sydney Kingsford Smith', arr: 'SCEL', arrName: 'Santiago Arturo Merino Benítez', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 6125, blockTime: '12h 55m', cruiseFL: 'FL370 / FL410', rankTag: 'South Pacific Polar Edge Crossing', estFuelKg: 84000, waypoints: 'YSSY SY A346 NZAA DOVOT SOUTH-PAC AMB SCEL' },
+      { id: 'rw-190', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 55', flightNo: 'BA055', dep: 'EGLL', depName: 'London Heathrow', arr: 'FAOR', arrName: 'Johannesburg O.R. Tambo Intl', aircraftIcao: 'A388', aircraftName: 'Airbus A380-800', distanceNm: 4895, blockTime: '11h 10m', cruiseFL: 'FL370 / FL410', rankTag: 'Heathrow–Joburg A380 Super', estFuelKg: 144000, waypoints: 'EGLL DET DVR UL9 KONAN UL607 CVO UA405 JSV FAOR' },
+      { id: 'rw-191', type: 'rw', airline: 'South African Airways', code: 'SAA', callsign: 'SPRINGBOK 222', flightNo: 'SA222', dep: 'FAOR', depName: 'Johannesburg O.R. Tambo Intl', arr: 'SBGR', arrName: 'São Paulo/Guarulhos Intl', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 4015, blockTime: '09h 55m', cruiseFL: 'FL370 / FL390', rankTag: 'South Atlantic Cross-Hemisphere', estFuelKg: 61000, waypoints: 'FAOR JSV SOUTH-ATL BCO SBGR' },
+      { id: 'rw-192', type: 'rw', airline: 'EgyptAir', code: 'MSR', callsign: 'EGYPTAIR 985', flightNo: 'MS985', dep: 'HECA', depName: 'Cairo International', arr: 'KJFK', arrName: 'New York JFK Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 4870, blockTime: '11h 45m', cruiseFL: 'FL370 / FL410', rankTag: 'Cairo–New York Dreamliner', estFuelKg: 69000, waypoints: 'HECA CVO UL607 KONAN UL9 CPT NAT-B EBONY KJFK' },
+      { id: 'rw-193', type: 'rw', airline: 'EgyptAir', code: 'MSR', callsign: 'EGYPTAIR 777', flightNo: 'MS777', dep: 'HECA', depName: 'Cairo International', arr: 'EGLL', arrName: 'London Heathrow', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 1905, blockTime: '05h 15m', cruiseFL: 'FL380', rankTag: 'Cairo–London Daily 777-300ER', estFuelKg: 36500, waypoints: 'HECA CVO UL607 KONAN UL9 LOGAN EGLL' },
+      { id: 'rw-194', type: 'rw', airline: 'Austrian Airlines', code: 'AUA', callsign: 'AUSTRIAN 901', flightNo: 'OS901', dep: 'EDDF', depName: 'Frankfurt am Main', arr: 'LOWI', arrName: 'Innsbruck Kranebitten (Alps)', aircraftIcao: 'E190', aircraftName: 'Embraer E190', distanceNm: 192, blockTime: '00h 55m', cruiseFL: 'FL250', rankTag: 'Famous Alps Valley LOC26 Approach', estFuelKg: 1850, waypoints: 'EDDF NOMBO Y161 MUN UM726 RTT LOWI' },
+      { id: 'rw-195', type: 'rw', airline: 'British Airways', code: 'BAW', callsign: 'SPEEDBIRD 682', flightNo: 'BA682', dep: 'EGLL', depName: 'London Heathrow', arr: 'LOWI', arrName: 'Innsbruck Kranebitten (Alps)', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 525, blockTime: '01h 55m', cruiseFL: 'FL350', rankTag: 'Ski Season Steep Valley Challenge', estFuelKg: 4600, waypoints: 'EGLL DET DVR UL9 KONAN UL607 MUN UM726 RTT LOWI' },
+      { id: 'rw-196', type: 'rw', airline: 'SWISS International', code: 'SWR', callsign: 'SWISS 40', flightNo: 'LX040', dep: 'LSZH', depName: 'Zurich Airport', arr: 'KLAX', arrName: 'Los Angeles Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 5150, blockTime: '11h 55m', cruiseFL: 'FL350 / FL390', rankTag: 'SWISS Flagship 777-300ER', estFuelKg: 98000, waypoints: 'LSZH DEGES UN871 LAM NAT-A YYR J500 LAX KLAX' },
+      { id: 'rw-197', type: 'rw', airline: 'SWISS International', code: 'SWR', callsign: 'SWISS 154', flightNo: 'LX154', dep: 'LSZH', depName: 'Zurich Airport', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 3530, blockTime: '08h 15m', cruiseFL: 'FL370 / FL390', rankTag: 'Zurich–Mumbai Daily A330-300', estFuelKg: 53000, waypoints: 'LSZH DEGES UN871 BULEN UP975 EZS UL125 DASIS P574 VABB' },
+      { id: 'rw-198', type: 'rw', airline: 'Air France', code: 'AFR', callsign: 'AIRFRANS 498', flightNo: 'AF498', dep: 'LFPG', depName: 'Paris Charles de Gaulle', arr: 'TNCM', arrName: 'St. Maarten Princess Juliana', aircraftIcao: 'A332', aircraftName: 'Airbus A330-200', distanceNm: 3630, blockTime: '08h 55m', cruiseFL: 'FL370 / FL390', rankTag: 'Iconic Maho Beach Widebody Landing', estFuelKg: 54500, waypoints: 'LFPG EVX UT300 DINIM NAT-D PJM TNCM' },
+      { id: 'rw-199', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 1756', flightNo: 'DL1756', dep: 'KATL', depName: 'Atlanta Hartsfield-Jackson', arr: 'TNCM', arrName: 'St. Maarten Princess Juliana', aircraftIcao: 'B752', aircraftName: 'Boeing 757-200', distanceNm: 1650, blockTime: '04h 05m', cruiseFL: 'FL370', rankTag: 'St. Maarten 757-200 Island Approach', estFuelKg: 15800, waypoints: 'KATL NASSA J40 MIA UL300 PJM TNCM' },
+      { id: 'rw-200', type: 'rw', airline: 'British Airways CityFlyer', code: 'CFE', callsign: 'FLYER 8451', flightNo: 'BA8451', dep: 'EGLC', depName: 'London City Airport (Steep)', arr: 'EHAM', arrName: 'Amsterdam Schiphol', aircraftIcao: 'E190', aircraftName: 'Embraer E190', distanceNm: 185, blockTime: '01h 05m', cruiseFL: 'FL250', rankTag: '5.5° Steep Glideslope Docklands', estFuelKg: 1750, waypoints: 'EGLC CLN UL620 REDFA EHAM' },
+      { id: 'rw-201', type: 'rw', airline: 'SWISS International', code: 'SWR', callsign: 'SWISS 465', flightNo: 'LX465', dep: 'LSZH', depName: 'Zurich Airport', arr: 'EGLC', arrName: 'London City Airport (Steep)', aircraftIcao: 'E190', aircraftName: 'Embraer E190', distanceNm: 415, blockTime: '01h 40m', cruiseFL: 'FL340', rankTag: 'Zurich–London City Steep Approach', estFuelKg: 3250, waypoints: 'LSZH DEGES UN871 KONAN JACKO EGLC' },
+      { id: 'rw-202', type: 'rw', airline: 'Qatar Airways', code: 'QTR', callsign: 'QATARI 646', flightNo: 'QR646', dep: 'OTHH', depName: 'Doha Hamad Intl', arr: 'VNKT', arrName: 'Kathmandu Tribhuvan Intl', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 1825, blockTime: '04h 35m', cruiseFL: 'FL370', rankTag: 'Himalayan Valley Widebody Approach', estFuelKg: 29500, waypoints: 'OTHH ALVEN P574 DPN A791 KTM VNKT' },
+      { id: 'rw-203', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 213', flightNo: 'AI213', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'VNKT', arrName: 'Kathmandu Tribhuvan Intl', aircraftIcao: 'A20N', aircraftName: 'Airbus A320neo', distanceNm: 440, blockTime: '01h 40m', cruiseFL: 'FL330', rankTag: 'Delhi–Kathmandu Mountain Hop', estFuelKg: 4100, waypoints: 'VIDP KKJ G348 KTM VNKT' },
+      { id: 'rw-204', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 1175', flightNo: 'UA1175', dep: 'KSFO', depName: 'San Francisco Intl', arr: 'PHNL', arrName: 'Honolulu Daniel K. Inouye Intl', aircraftIcao: 'B77W', aircraftName: 'Boeing 777-300ER', distanceNm: 2085, blockTime: '05h 25m', cruiseFL: 'FL360 / FL380', rankTag: 'Classic ETOPS Pacific Crossing', estFuelKg: 41000, waypoints: 'KSFO OFFSH PORTE R464 BOOKE PHNL' },
+      { id: 'rw-205', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 786', flightNo: 'JL786', dep: 'RJAA', depName: 'Tokyo Narita Intl', arr: 'PHNL', arrName: 'Honolulu Daniel K. Inouye Intl', aircraftIcao: 'B789', aircraftName: 'Boeing 787-9 Dreamliner', distanceNm: 3330, blockTime: '07h 20m', cruiseFL: 'FL370 / FL390', rankTag: 'Tokyo–Honolulu Reef Runway Trunk', estFuelKg: 48000, waypoints: 'RJAA OLCOT A597 HNL PHNL' }
     ];
 
     function updateZuluClock() {
@@ -4198,11 +4670,11 @@
       chkResetBtn.classList.add('hidden');
       chkResetBtn.classList.remove('flex');
 
-      btnFleet.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors';
-      btnPerf.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors relative';
-      btnProfile.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl bg-[#111b2e] text-slate-300 border border-[#243652] hover:border-sky-400/50 transition-all';
-      btnRoutes.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors relative';
-      btnChecklists.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors relative';
+            btnFleet.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-all duration-200 translate-y-0';
+      btnPerf.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-all duration-200 translate-y-0 relative';
+      btnProfile.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl bg-[#111b2e] text-slate-300 border border-[#243652] hover:border-sky-400/50 transition-all duration-200 translate-y-0';
+      btnRoutes.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-all duration-200 translate-y-0 relative';
+      btnChecklists.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-all duration-200 translate-y-0 relative';
 
       if (tab === 'fleet') {
         fleetMain.classList.remove('hidden');
@@ -4210,14 +4682,14 @@
         favBtn.classList.remove('hidden');
         subtitle.textContent = 'AIRCRAFT FLEET & MULTI-VIEW SPECS';
         badge.textContent = `${AIRCRAFT_FLEET.length} AIRCRAFT • 4 PHOTOS`;
-        btnFleet.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-400/30 transition-colors';
+        btnFleet.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/45 shadow-[0_6px_14px_rgba(56,189,248,0.22)] transition-all duration-200 -translate-y-1.5';
       } else if (tab === 'perf') {
         perfMain.classList.remove('hidden');
         resetBtn.classList.remove('hidden');
         resetBtn.classList.add('flex');
         subtitle.textContent = 'ONBOARD TAKEOFF, LANDING & TOD OPT';
         badge.textContent = 'EFB PERF PLANNER';
-        btnPerf.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-400/35 transition-colors relative';
+        btnPerf.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/45 shadow-[0_6px_14px_rgba(16,185,129,0.22)] transition-all duration-200 -translate-y-1.5 relative';
         recalcPerformance();
       } else if (tab === 'profile') {
         profileMain.classList.remove('hidden');
@@ -4225,7 +4697,7 @@
         logFlightBtn.classList.add('flex');
         subtitle.textContent = 'PILOT COMMAND LOGBOOK & GLOBAL STATS';
         badge.textContent = `${pilotProfile.grade} • ${pilotProfile.homeHub}`;
-        btnProfile.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl bg-sky-500/20 text-sky-300 border border-sky-400/60 transition-all shadow-[0_0_16px_rgba(56,189,248,0.28)]';
+        btnProfile.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl bg-sky-500/25 text-sky-300 border border-sky-400/65 shadow-[0_6px_16px_rgba(56,189,248,0.28)] transition-all duration-200 -translate-y-1.5';
         renderPilotProfile();
       } else if (tab === 'routes') {
         routesMain.classList.remove('hidden');
@@ -4235,7 +4707,7 @@
         }
         subtitle.textContent = 'VA & SIMBRIEF ROUTE DISPATCH';
         badge.textContent = activeRouteMode === 'va' ? 'IFVARB / WAYPOINT VA' : 'REAL-WORLD + SIMBRIEF';
-        btnRoutes.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-400/35 transition-colors relative';
+        btnRoutes.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/45 shadow-[0_6px_14px_rgba(245,158,11,0.22)] transition-all duration-200 -translate-y-1.5 relative';
         renderRouteAirlinePills();
         renderRoutesList();
       } else if (tab === 'checklists') {
@@ -4244,9 +4716,10 @@
         chkResetBtn.classList.add('flex');
         subtitle.textContent = 'INTERACTIVE 3D COCKPIT CHECKLISTS';
         badge.textContent = 'TYPE-SPECIFIC SOP';
-        btnChecklists.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-sky-500/15 text-sky-300 border border-sky-400/35 transition-colors relative';
+        btnChecklists.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/45 shadow-[0_6px_14px_rgba(56,189,248,0.22)] transition-all duration-200 -translate-y-1.5 relative';
         renderChecklistUI();
       }
+
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -4878,7 +5351,14 @@
       WSSS: [1.36, 103.99], VHHH: [22.31, 113.91], ZGGG: [23.39, 113.30], ZGSZ: [22.64, 113.81],
       RCTP: [25.08, 121.23], RPLL: [14.51, 121.02], VTBS: [13.69, 100.75], VTSP: [8.11, 98.31],
       RJTT: [35.55, 139.78], RJAA: [35.76, 140.39], RKSI: [37.46, 126.44], YSSY: [-33.95, 151.18],
-      NZAA: [-37.01, 174.79], EHAM: [52.31, 4.76], SBGR: [-23.43, -46.47], FACT: [-33.97, 18.60]
+      NZAA: [-37.01, 174.79], EHAM: [52.31, 4.76], SBGR: [-23.43, -46.47], FACT: [-33.97, 18.60],
+      KATL: [33.64, -84.43], KORD: [41.98, -87.90], KDFW: [32.90, -97.04], KDEN: [39.86, -104.67],
+      LTFM: [41.28, 28.75], LEMD: [40.47, -3.56], ZBAA: [40.08, 116.58], ZSPD: [31.14, 121.81],
+      YMML: [-37.67, 144.84], OMAA: [24.43, 54.65], OEJN: [21.68, 39.16], OERK: [24.96, 46.70],
+      VOMM: [12.99, 80.17], VECC: [22.65, 88.45], VOHS: [17.24, 78.43], WMKK: [2.75, 101.71],
+      WIII: [-6.13, 106.66], SCEL: [-33.39, -70.79], FAOR: [-26.14, 28.25], HECA: [30.12, 31.41],
+      LOWI: [47.26, 11.34], LSZH: [47.46, 8.55], TNCM: [18.04, -63.11], EGLC: [51.51, 0.06],
+      VNKT: [27.70, 85.36], PHNL: [21.32, -157.92],
     };
 
     function initRouteTools() {
@@ -5075,7 +5555,33 @@
       YSSY: { city: 'Sydney', country: 'Australia', code: 'AU', continent: 'Oceania' },
       NZAA: { city: 'Auckland', country: 'New Zealand', code: 'NZ', continent: 'Oceania' },
       SBGR: { city: 'São Paulo', country: 'Brazil', code: 'BR', continent: 'South America' },
-      FACT: { city: 'Cape Town', country: 'South Africa', code: 'ZA', continent: 'Africa' }
+      FACT: { city: 'Cape Town', country: 'South Africa', code: 'ZA', continent: 'Africa' },
+      KATL: { city: 'Atlanta', country: 'United States', code: 'US', continent: 'North America' },
+      KORD: { city: 'Chicago', country: 'United States', code: 'US', continent: 'North America' },
+      KDFW: { city: 'Dallas/Fort Worth', country: 'United States', code: 'US', continent: 'North America' },
+      KDEN: { city: 'Denver', country: 'United States', code: 'US', continent: 'North America' },
+      PHNL: { city: 'Honolulu', country: 'United States', code: 'US', continent: 'Oceania' },
+      TNCM: { city: 'St. Maarten', country: 'Sint Maarten', code: 'SX', continent: 'North America' },
+      LTFM: { city: 'Istanbul', country: 'Turkey', code: 'TR', continent: 'Europe' },
+      LEMD: { city: 'Madrid', country: 'Spain', code: 'ES', continent: 'Europe' },
+      LOWI: { city: 'Innsbruck', country: 'Austria', code: 'AT', continent: 'Europe' },
+      LSZH: { city: 'Zurich', country: 'Switzerland', code: 'CH', continent: 'Europe' },
+      EGLC: { city: 'London City', country: 'United Kingdom', code: 'UK', continent: 'Europe' },
+      ZBAA: { city: 'Beijing', country: 'China', code: 'CN', continent: 'Asia' },
+      ZSPD: { city: 'Shanghai Pudong', country: 'China', code: 'CN', continent: 'Asia' },
+      OMAA: { city: 'Abu Dhabi', country: 'UAE', code: 'AE', continent: 'Asia' },
+      OEJN: { city: 'Jeddah', country: 'Saudi Arabia', code: 'SA', continent: 'Asia' },
+      OERK: { city: 'Riyadh', country: 'Saudi Arabia', code: 'SA', continent: 'Asia' },
+      VOMM: { city: 'Chennai', country: 'India', code: 'IN', continent: 'Asia' },
+      VECC: { city: 'Kolkata', country: 'India', code: 'IN', continent: 'Asia' },
+      VOHS: { city: 'Hyderabad', country: 'India', code: 'IN', continent: 'Asia' },
+      VNKT: { city: 'Kathmandu', country: 'Nepal', code: 'NP', continent: 'Asia' },
+      WMKK: { city: 'Kuala Lumpur', country: 'Malaysia', code: 'MY', continent: 'Asia' },
+      WIII: { city: 'Jakarta', country: 'Indonesia', code: 'ID', continent: 'Asia' },
+      YMML: { city: 'Melbourne', country: 'Australia', code: 'AU', continent: 'Oceania' },
+      SCEL: { city: 'Santiago', country: 'Chile', code: 'CL', continent: 'South America' },
+      FAOR: { city: 'Johannesburg', country: 'South Africa', code: 'ZA', continent: 'Africa' },
+      HECA: { city: 'Cairo', country: 'Egypt', code: 'EG', continent: 'Africa' },
     };
 
     const ALL_CONTINENTS = ['Asia', 'Europe', 'North America', 'Oceania', 'South America', 'Africa'];
@@ -5718,35 +6224,36 @@
             </div>
           </div>
 
-          <div class="bg-[#070d19] rounded-xl p-3 border border-[#1e2d42] mb-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-left">
+                    <div class="bg-[#070d19] rounded-xl p-3 border border-[#1e2d42] mb-2.5">
+            <div class="grid grid-cols-[84px_1fr_84px] items-center gap-2">
+              <div class="text-left min-w-0">
                 <span class="font-mono text-lg font-extrabold text-white tracking-wider block leading-none">${r.dep}</span>
-                <span class="text-[10px] text-slate-400 block mt-1 truncate max-w-[95px]">${r.depName}</span>
+                <span class="text-[10px] text-slate-400 block mt-1 truncate">${r.depName}</span>
               </div>
 
-              <div class="flex-1 flex flex-col items-center px-1">
-                <span class="font-mono text-[10px] font-bold ${isVa ? 'text-amber-300' : 'text-sky-300'} mb-1">
+              <div class="flex flex-col items-center justify-center min-w-0">
+                <span class="font-mono text-[10px] font-bold ${isVa ? 'text-amber-300' : 'text-sky-300'} mb-1 whitespace-nowrap">
                   ${formatNum(r.distanceNm)} NM • ${r.blockTime}
                 </span>
                 <div class="w-full flex items-center gap-1">
-                  <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0"></span>
                   <div class="flex-1 border-t border-dashed border-slate-600"></div>
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 ${isVa ? 'text-amber-400' : 'text-sky-400'}" viewBox="0 0 24 24" fill="currentColor">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0 ${isVa ? 'text-amber-400' : 'text-sky-400'}" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
                   </svg>
                   <div class="flex-1 border-t border-dashed border-slate-600"></div>
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
                 </div>
-                <span class="font-mono text-[9px] text-slate-400 mt-1">CRUISE ${r.cruiseFL}</span>
+                <span class="font-mono text-[9px] text-slate-400 mt-1 truncate">CRUISE ${r.cruiseFL}</span>
               </div>
 
-              <div class="text-right">
+              <div class="text-right min-w-0">
                 <span class="font-mono text-lg font-extrabold text-white tracking-wider block leading-none">${r.arr}</span>
-                <span class="text-[10px] text-slate-400 block mt-1 truncate max-w-[95px]">${r.arrName}</span>
+                <span class="text-[10px] text-slate-400 block mt-1 truncate">${r.arrName}</span>
               </div>
             </div>
           </div>
+
 
           <div class="flex items-center justify-between text-[11px]">
             <span class="text-slate-400 truncate max-w-[230px]">${r.rankTag}</span>
@@ -5770,7 +6277,8 @@
       currentRoutePhotoIdx = 0;
       renderRouteModalPhotoCard();
       fetchAirlineAircraftPhotosForRoute(r);
-
+      startRoutePhotoAutoSlide();
+      
       const isVa = r.type === 'va';
       const distKm = Math.round(r.distanceNm * 1.852);
       document.getElementById('rd-mode-badge').textContent = isVa ? 'VA PUBLISHED ROSTER' : 'REAL-WORLD SCHEDULE';
@@ -5873,7 +6381,132 @@
       document.getElementById('route-detail-modal').classList.remove('hidden');
     }
 
+    let rdLeafletMap = null;
+    let rdMapLayerGroup = null;
+    let rdPlaneMarker = null;
+    let rdPlaneAnimTimer = null;
+
+    function buildRouteGreatCircle(lat1, lon1, lat2, lon2, steps = 80) {
+      const toRad = d => (d * Math.PI) / 180;
+      const toDeg = r => (r * 180) / Math.PI;
+      const p1 = toRad(lat1), l1 = toRad(lon1);
+      const p2 = toRad(lat2), l2 = toRad(lon2);
+      const d = 2 * Math.asin(Math.sqrt(
+        Math.sin((p2 - p1) / 2) ** 2 +
+        Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2
+      ));
+      const pts = [];
+      let prevLon = lon1, lonOffset = 0;
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        if (d === 0) { pts.push([lat1, lon1]); continue; }
+        const A = Math.sin((1 - f) * d) / Math.sin(d);
+        const B = Math.sin(f * d) / Math.sin(d);
+        const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
+        const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
+        const z = A * Math.sin(p1) + B * Math.sin(p2);
+        const lat = toDeg(Math.atan2(z, Math.sqrt(x * x + y * y)));
+        let lon = toDeg(Math.atan2(y, x));
+        if (lon - prevLon > 180) lonOffset -= 360;
+        else if (lon - prevLon < -180) lonOffset += 360;
+        prevLon = lon;
+        pts.push([lat, lon + lonOffset]);
+      }
+      return pts;
+    }
+
+    function getRouteBearing(pA, pB) {
+      const toRad = d => (d * Math.PI) / 180;
+      const toDeg = r => (r * 180) / Math.PI;
+      const lat1 = toRad(pA[0]), lat2 = toRad(pB[0]);
+      const dLon = toRad(pB[1] - pA[1]);
+      const y = Math.sin(dLon) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    function renderSelectedRouteOn2DMap() {
+      if (!currentRouteModalObj || typeof L === 'undefined') return;
+      const r = currentRouteModalObj;
+      const c1 = AIRPORT_COORDS[r.dep] || [20.0, 40.0];
+      const c2 = AIRPORT_COORDS[r.arr] || [35.0, 10.0];
+
+      document.getElementById('rd-map-pair-badge').textContent = `${r.dep} ➔ ${r.arr} • ${formatNum(r.distanceNm)} NM`;
+
+      if (!rdLeafletMap) {
+        rdLeafletMap = L.map('rd-leaflet-map', { zoomControl: false, attributionControl: false, worldCopyJump: true }).setView([20, 40], 2);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 15, className: 'dark-osm-tiles' }).addTo(rdLeafletMap);
+        rdMapLayerGroup = L.layerGroup().addTo(rdLeafletMap);
+      }
+
+      rdMapLayerGroup.clearLayers();
+      if (rdPlaneAnimTimer) clearInterval(rdPlaneAnimTimer);
+
+      const arcPts = buildRouteGreatCircle(c1[0], c1[1], c2[0], c2[1], 85);
+      const startPt = arcPts[0];
+      const endPt = arcPts[arcPts.length - 1];
+
+      L.polyline(arcPts, { color: '#38bdf8', weight: 6, opacity: 0.22 }).addTo(rdMapLayerGroup);
+      L.polyline(arcPts, { color: '#f59e0b', weight: 2.5, dashArray: '6, 6', opacity: 0.95 }).addTo(rdMapLayerGroup);
+
+      L.circleMarker(startPt, { radius: 5, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 1 }).addTo(rdMapLayerGroup);
+      L.marker(startPt, { icon: L.divIcon({ className: '', html: `<div class="route-airport-pill" style="border-color:#38bdf8">${r.dep}</div>`, iconOffset: [-18, -24] }) }).addTo(rdMapLayerGroup);
+
+      L.circleMarker(endPt, { radius: 5, color: '#10b981', fillColor: '#10b981', fillOpacity: 1 }).addTo(rdMapLayerGroup);
+      L.marker(endPt, { icon: L.divIcon({ className: '', html: `<div class="route-airport-pill" style="border-color:#10b981">${r.arr}</div>`, iconOffset: [-18, -24] }) }).addTo(rdMapLayerGroup);
+
+      let step = 0;
+      const initHdg = getRouteBearing(arcPts[0], arcPts[1]);
+      rdPlaneMarker = L.marker(startPt, {
+        icon: L.divIcon({
+          className: '',
+          html: `<div id="rd-live-plane-icon" style="transform: rotate(${initHdg}deg); width:22px; height:22px; display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 6px rgba(56,189,248,0.95));">
+                   <svg viewBox="0 0 24 24" width="18" height="18" fill="#38bdf8">
+                     <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                   </svg>
+                 </div>`,
+          iconSize: [22, 22],
+          iconAnchor: [11, 11]
+        })
+      }).addTo(rdMapLayerGroup);
+
+      rdLeafletMap.invalidateSize();
+      rdLeafletMap.fitBounds(L.latLngBounds(arcPts), { padding: [32, 32], maxZoom: 6 });
+
+      rdPlaneAnimTimer = setInterval(() => {
+        if (!rdPlaneMarker || arcPts.length < 2) return;
+        step = (step + 1) % (arcPts.length - 1);
+        const curr = arcPts[step];
+        const next = arcPts[step + 1];
+        const hdg = getRouteBearing(curr, next);
+        rdPlaneMarker.setLatLng(curr);
+        const iconEl = document.getElementById('rd-live-plane-icon');
+        if (iconEl) iconEl.style.transform = `rotate(${hdg}deg)`;
+      }, 45);
+    }
+
+    function toggleRoute2DMap() {
+      const panel = document.getElementById('rd-2d-map-panel');
+      const btn = document.getElementById('rd-toggle-map-btn');
+      if (!panel || !btn) return;
+      const isHidden = panel.classList.toggle('hidden');
+      playCockpitSfx('slide');
+      if (!isHidden) {
+        btn.className = 'px-2.5 py-1 rounded-full bg-sky-400 text-slate-950 font-mono text-[10px] font-extrabold shadow-[0_0_12px_rgba(56,189,248,0.5)] transition';
+        setTimeout(() => renderSelectedRouteOn2DMap(), 60);
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-full bg-[#0e1624] border border-sky-400/45 text-sky-300 font-mono text-[10px] font-extrabold transition';
+        if (rdPlaneAnimTimer) clearInterval(rdPlaneAnimTimer);
+      }
+    }
+
     function closeRouteDetailModal() {
+      stopRoutePhotoAutoSlide();
+      if (rdPlaneAnimTimer) clearInterval(rdPlaneAnimTimer);
+      const panel = document.getElementById('rd-2d-map-panel');
+      const btn = document.getElementById('rd-toggle-map-btn');
+      if (panel) panel.classList.add('hidden');
+      if (btn) btn.className = 'px-2.5 py-1 rounded-full bg-[#0e1624] border border-sky-400/45 text-sky-300 font-mono text-[10px] font-extrabold transition';
       document.getElementById('route-detail-modal').classList.add('hidden');
       currentRouteModalObj = null;
     }
