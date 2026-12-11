@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- IF Flight Deck chart viewer build: 2026-12-07.4 | Charts: Diagram + Approaches + SID/STAR for all 25 airports -->
+<!-- IF Flight Deck build: 2026-12-11.4 | Reference-style 3D globe (Carto Dark Matter + MapLibre globe) -->
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
@@ -104,15 +104,14 @@
     #osm-airport-svg .osm-attribution { fill: #94a3b8; font: 12px 'Inter', sans-serif; }
   </style>
 
-<!-- Leaflet 2D Route Map Library -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- MapLibre GL — real 3D pitch route map -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <style>
-    .leaflet-container { background: #060c18 !important; font-family: 'JetBrains Mono', monospace; }
-    .leaflet-control-attribution { display: none !important; }
-    .dark-osm-tiles {
-      filter: invert(0.92) hue-rotate(195deg) saturate(1.15) brightness(0.88) contrast(1.22);
-    }
+    #rd-leaflet-map { background: #060c18; }
+    .maplibregl-map { font: 12px 'JetBrains Mono', monospace; }
+    .maplibregl-ctrl-attrib { display: none !important; }
+    .maplibregl-canvas { outline: none; }
     .route-airport-pill {
       background: rgba(7, 13, 25, 0.92);
       border: 1px solid rgba(56, 189, 248, 0.65);
@@ -124,6 +123,12 @@
       border-radius: 6px;
       white-space: nowrap;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+    }
+    .rd-plane-marker {
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.95));
+      will-change: transform;
     }
   </style>
 
@@ -1088,18 +1093,28 @@
           </div>
         </div>
 
-        <!-- Expandable 2D Interactive Route Map Panel -->
-        <div id="rd-2d-map-panel" class="hidden relative w-full h-56 bg-[#060c18] border-b border-[#1e2d42] shrink-0 overflow-hidden">
+        <!-- Expandable 2D / 3D Interactive Route Map Panel -->
+        <div id="rd-2d-map-panel" class="hidden relative w-full h-72 bg-[#060c18] border-b border-[#1e2d42] shrink-0 overflow-hidden">
           <div id="rd-leaflet-map" class="w-full h-full z-0"></div>
-          <div class="pointer-events-none absolute top-2.5 inset-x-3 z-[500] flex items-center justify-between">
-            <span id="rd-map-pair-badge" class="px-2.5 py-0.5 rounded-lg bg-[#070d19]/90 border border-sky-400/40 font-mono text-[10px] font-bold text-sky-300">DEP ➔ ARR</span>
-            <span class="px-2 py-0.5 rounded-lg bg-[#070d19]/90 border border-white/10 font-mono text-[9px] text-amber-300">LIVE PATH</span>
+
+          <!-- Top Horizon Fade (3D Depth Feel Ke Liye) -->
+          <div id="rd-3d-horizon-glow" class="hidden pointer-events-none absolute top-0 inset-x-0 h-12 z-[450] bg-gradient-to-b from-[#060c18] via-[#060c18]/65 to-transparent"></div>
+
+          <!-- Top Controls: Route Pair + Seamless 2D/3D Toggle Button -->
+          <div class="absolute top-2.5 inset-x-3 z-[500] flex items-center justify-between gap-2">
+            <span id="rd-map-pair-badge" class="pointer-events-none px-2.5 py-1 rounded-lg bg-[#070d19]/90 border border-sky-400/40 font-mono text-[10px] font-bold text-sky-300 shadow">DEP ➔ ARR</span>
+
+            <button type="button" id="rd-3d-mode-btn" onclick="toggleMap3DPerspective()" class="px-2.5 py-1 rounded-lg bg-[#070d19]/95 border border-amber-400/55 font-mono text-[10px] font-extrabold text-amber-300 shadow-lg hover:bg-amber-400 hover:text-slate-950 active:scale-95 transition">
+              🌍 3D Globe
+            </button>
           </div>
         </div>
 
         <div id="route-detail-body" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3.5"></div>
       </div>
     </div>
+
+    <!-- Feature 4: Realistic Jeppesen / Navigraph Airport Chart Plate Modal -->
 
     <!-- Feature 4: Realistic Jeppesen / Navigraph Airport Chart Plate Modal -->
     <div id="airport-charts-modal" class="hidden fixed inset-0 z-[55] flex justify-center items-end sm:items-center bg-black/85 animate-fade-in">
@@ -6492,108 +6507,267 @@
       document.getElementById('route-detail-modal').classList.remove('hidden');
     }
 
-    let rdLeafletMap = null;
-    let rdMapLayerGroup = null;
-    let rdPlaneMarker = null;
+    let rdMap = null;            // MapLibre instance
+    let rdPlaneMarker = null;    // HTML Marker (plane)
+    let rdDepMarker = null;
+    let rdArrMarker = null;
     let rdPlaneAnimTimer = null;
+    let rdMapArcPts = [];        // [lat, lon] along route
+    let isRouteMap3D = false;
 
     function buildRouteGreatCircle(lat1, lon1, lat2, lon2, steps = 80) {
-      const toRad = d => (d * Math.PI) / 180;
-      const toDeg = r => (r * 180) / Math.PI;
-      const p1 = toRad(lat1), l1 = toRad(lon1);
-      const p2 = toRad(lat2), l2 = toRad(lon2);
+      const toRad = Math.PI / 180, toDeg = 180 / Math.PI;
+      const φ1 = lat1 * toRad, λ1 = lon1 * toRad;
+      const φ2 = lat2 * toRad, λ2 = lon2 * toRad;
       const d = 2 * Math.asin(Math.sqrt(
-        Math.sin((p2 - p1) / 2) ** 2 +
-        Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2
+        Math.sin((φ2 - φ1) / 2) ** 2 +
+        Math.cos(φ1) * Math.cos(φ2) * Math.sin((λ2 - λ1) / 2) ** 2
       ));
+      if (d < 1e-10) return [[lat1, lon1], [lat2, lon2]];
       const pts = [];
-      let prevLon = lon1, lonOffset = 0;
       for (let i = 0; i <= steps; i++) {
         const f = i / steps;
-        if (d === 0) { pts.push([lat1, lon1]); continue; }
         const A = Math.sin((1 - f) * d) / Math.sin(d);
         const B = Math.sin(f * d) / Math.sin(d);
-        const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
-        const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
-        const z = A * Math.sin(p1) + B * Math.sin(p2);
-        const lat = toDeg(Math.atan2(z, Math.sqrt(x * x + y * y)));
-        let lon = toDeg(Math.atan2(y, x));
-        if (lon - prevLon > 180) lonOffset -= 360;
-        else if (lon - prevLon < -180) lonOffset += 360;
-        prevLon = lon;
-        pts.push([lat, lon + lonOffset]);
+        const x = A * Math.cos(φ1) * Math.cos(λ1) + B * Math.cos(φ2) * Math.cos(λ2);
+        const y = A * Math.cos(φ1) * Math.sin(λ1) + B * Math.cos(φ2) * Math.sin(λ2);
+        const z = A * Math.sin(φ1) + B * Math.sin(φ2);
+        pts.push([Math.atan2(z, Math.sqrt(x * x + y * y)) * toDeg, Math.atan2(y, x) * toDeg]);
       }
       return pts;
     }
 
     function getRouteBearing(pA, pB) {
-      const toRad = d => (d * Math.PI) / 180;
-      const toDeg = r => (r * 180) / Math.PI;
-      const lat1 = toRad(pA[0]), lat2 = toRad(pB[0]);
+      const toRad = Math.PI / 180, toDeg = 180 / Math.PI;
+      const lat1 = pA[0] * toRad, lat2 = pB[0] * toRad;
       const dLon = toRad(pB[1] - pA[1]);
       const y = Math.sin(dLon) * Math.cos(lat2);
       const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
       return (toDeg(Math.atan2(y, x)) + 360) % 360;
     }
 
+    function destroyRouteMap() {
+      if (rdPlaneAnimTimer) { clearInterval(rdPlaneAnimTimer); rdPlaneAnimTimer = null; }
+      try { if (rdPlaneMarker) rdPlaneMarker.remove(); } catch (e) {}
+      try { if (rdDepMarker) rdDepMarker.remove(); } catch (e) {}
+      try { if (rdArrMarker) rdArrMarker.remove(); } catch (e) {}
+      rdPlaneMarker = rdDepMarker = rdArrMarker = null;
+      if (rdMap) {
+        try { rdMap.remove(); } catch (e) {}
+        rdMap = null;
+      }
+      const el = document.getElementById('rd-leaflet-map');
+      if (el) el.innerHTML = '';
+    }
+
+    function ensureRouteMap() {
+      if (rdMap) return Promise.resolve(rdMap);
+      if (typeof maplibregl === 'undefined') {
+        showComingSoon('Map Library', 'MapLibre load nahi hua. Internet on karke page reload karo.');
+        return Promise.reject(new Error('no maplibre'));
+      }
+
+      // Carto Dark Matter = same look as reference VA app (labels + dark continents)
+      // Fallback to free OSM raster if style fetch fails
+      const darkStyle = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+      const osmFallbackStyle = {
+        version: 8,
+        sources: {
+          osm: {
+            type: 'raster',
+            tiles: [
+              'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
+              'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
+              'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png'
+            ],
+            tileSize: 256,
+            maxzoom: 18
+          }
+        },
+        layers: [
+          { id: 'bg', type: 'background', paint: { 'background-color': '#0b1020' } },
+          {
+            id: 'osm', type: 'raster', source: 'osm',
+            paint: {
+              'raster-saturation': -0.9,
+              'raster-contrast': 0.2,
+              'raster-brightness-min': 0.02,
+              'raster-brightness-max': 0.5
+            }
+          }
+        ]
+      };
+
+      rdMap = new maplibregl.Map({
+        container: 'rd-leaflet-map',
+        style: darkStyle,
+        center: [110, 0],
+        zoom: 1.35,
+        pitch: 0,
+        bearing: 0,
+        attributionControl: false,
+        maxPitch: 85,
+        canvasContextAttributes: { antialias: true }
+      });
+
+      rdMap.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true }), 'bottom-right');
+
+      rdMap.on('error', (e) => {
+        // If Carto style blocked, switch to OSM fallback once
+        if (rdMap && !rdMap.__fallbackTried && e && e.error) {
+          rdMap.__fallbackTried = true;
+          try { rdMap.setStyle(osmFallbackStyle); } catch (err) {}
+        }
+      });
+
+      return new Promise((resolve) => {
+        const onReady = () => {
+          try {
+            if (isRouteMap3D && rdMap.setProjection) rdMap.setProjection({ type: 'globe' });
+            else if (rdMap.setProjection) rdMap.setProjection({ type: 'mercator' });
+          } catch (e) {}
+          applyGlobeAtmosphere(isRouteMap3D);
+          resolve(rdMap);
+        };
+        if (rdMap.loaded()) onReady();
+        else rdMap.once('load', onReady);
+      });
+    }
+
+    function applyGlobeAtmosphere(on) {
+      if (!rdMap || !rdMap.setFog) return;
+      try {
+        if (on) {
+          rdMap.setFog({
+            color: 'rgb(10, 14, 28)',
+            'high-color': 'rgb(20, 28, 48)',
+            'horizon-blend': 0.04,
+            'space-color': 'rgb(4, 6, 14)',
+            'star-intensity': 0.65
+          });
+        } else {
+          rdMap.setFog(null);
+        }
+      } catch (e) {}
+    }
+
+    function fitRouteMapToArc(arcPts) {
+      if (!rdMap || !arcPts || !arcPts.length) return;
+      let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+      arcPts.forEach(([lat, lon]) => {
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+      });
+      const pad = isRouteMap3D
+        ? { top: 40, bottom: 40, left: 36, right: 36 }
+        : { top: 48, bottom: 48, left: 40, right: 40 };
+      // Globe: slightly more zoomed-out so sphere is visible like reference app
+      const maxZ = isRouteMap3D ? 2.8 : 6;
+      try {
+        rdMap.fitBounds([[minLon, minLat], [maxLon, maxLat]], {
+          padding: pad,
+          maxZoom: maxZ,
+          pitch: isRouteMap3D ? 0 : 0,
+          bearing: 0,
+          duration: 900
+        });
+      } catch (e) {
+        const midLon = (minLon + maxLon) / 2;
+        const midLat = (minLat + maxLat) / 2;
+        rdMap.easeTo({ center: [midLon, midLat], zoom: isRouteMap3D ? 1.6 : 3, duration: 800 });
+      }
+    }
+
     function renderSelectedRouteOn2DMap() {
-      if (!currentRouteModalObj || typeof L === 'undefined') return;
+      if (!currentRouteModalObj) return;
       const r = currentRouteModalObj;
       const c1 = AIRPORT_COORDS[r.dep] || [20.0, 40.0];
       const c2 = AIRPORT_COORDS[r.arr] || [35.0, 10.0];
+      const badge = document.getElementById('rd-map-pair-badge');
+      if (badge) badge.textContent = `${r.dep} ➔ ${r.arr} • ${formatNum(r.distanceNm)} NM`;
 
-      document.getElementById('rd-map-pair-badge').textContent = `${r.dep} ➔ ${r.arr} • ${formatNum(r.distanceNm)} NM`;
+      ensureRouteMap().then((map) => {
+        if (rdPlaneAnimTimer) { clearInterval(rdPlaneAnimTimer); rdPlaneAnimTimer = null; }
+        try { if (rdPlaneMarker) rdPlaneMarker.remove(); } catch (e) {}
+        try { if (rdDepMarker) rdDepMarker.remove(); } catch (e) {}
+        try { if (rdArrMarker) rdArrMarker.remove(); } catch (e) {}
+        rdPlaneMarker = rdDepMarker = rdArrMarker = null;
 
-      if (!rdLeafletMap) {
-        rdLeafletMap = L.map('rd-leaflet-map', { zoomControl: false, attributionControl: false, worldCopyJump: true }).setView([20, 40], 2);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 15, className: 'dark-osm-tiles' }).addTo(rdLeafletMap);
-        rdMapLayerGroup = L.layerGroup().addTo(rdLeafletMap);
-      }
+        const arcPts = buildRouteGreatCircle(c1[0], c1[1], c2[0], c2[1], 96);
+        rdMapArcPts = arcPts;
+        // GeoJSON wants [lng, lat]
+        const lineCoords = arcPts.map(([lat, lon]) => [lon, lat]);
 
-      rdMapLayerGroup.clearLayers();
-      if (rdPlaneAnimTimer) clearInterval(rdPlaneAnimTimer);
+        if (map.getLayer('route-glow')) map.removeLayer('route-glow');
+        if (map.getLayer('route-line')) map.removeLayer('route-line');
+        if (map.getSource('route-line')) map.removeSource('route-line');
 
-      const arcPts = buildRouteGreatCircle(c1[0], c1[1], c2[0], c2[1], 85);
-      const startPt = arcPts[0];
-      const endPt = arcPts[arcPts.length - 1];
+        map.addSource('route-line', {
+          type: 'geojson',
+          data: {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'LineString', coordinates: lineCoords }
+          }
+        });
+        map.addLayer({
+          id: 'route-glow',
+          type: 'line',
+          source: 'route-line',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#0ea5e9', 'line-width': 10, 'line-opacity': 0.25 }
+        });
+        map.addLayer({
+          id: 'route-line',
+          type: 'line',
+          source: 'route-line',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#f59e0b',
+            'line-width': 3,
+            'line-opacity': 0.95,
+            'line-dasharray': [2, 1.2]
+          }
+        });
 
-      L.polyline(arcPts, { color: '#38bdf8', weight: 6, opacity: 0.22 }).addTo(rdMapLayerGroup);
-      L.polyline(arcPts, { color: '#f59e0b', weight: 2.5, dashArray: '6, 6', opacity: 0.95 }).addTo(rdMapLayerGroup);
+        // Airport pills
+        const mkPill = (icao, color) => {
+          const el = document.createElement('div');
+          el.className = 'route-airport-pill';
+          el.style.borderColor = color;
+          el.textContent = icao;
+          return el;
+        };
+        rdDepMarker = new maplibregl.Marker({ element: mkPill(r.dep, '#38bdf8') })
+          .setLngLat([c1[1], c1[0]]).addTo(map);
+        rdArrMarker = new maplibregl.Marker({ element: mkPill(r.arr, '#10b981') })
+          .setLngLat([c2[1], c2[0]]).addTo(map);
 
-      L.circleMarker(startPt, { radius: 5, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 1 }).addTo(rdMapLayerGroup);
-      L.marker(startPt, { icon: L.divIcon({ className: '', html: `<div class="route-airport-pill" style="border-color:#38bdf8">${r.dep}</div>`, iconOffset: [-18, -24] }) }).addTo(rdMapLayerGroup);
+        // Plane marker
+        const planeEl = document.createElement('div');
+        planeEl.className = 'rd-plane-marker';
+        planeEl.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="#38bdf8"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`;
+        const initHdg = getRouteBearing(arcPts[0], arcPts[1] || arcPts[0]);
+        planeEl.style.transform = `rotate(${initHdg}deg)`;
+        rdPlaneMarker = new maplibregl.Marker({ element: planeEl, rotationAlignment: 'map', pitchAlignment: 'map' })
+          .setLngLat([arcPts[0][1], arcPts[0][0]]).addTo(map);
 
-      L.circleMarker(endPt, { radius: 5, color: '#10b981', fillColor: '#10b981', fillOpacity: 1 }).addTo(rdMapLayerGroup);
-      L.marker(endPt, { icon: L.divIcon({ className: '', html: `<div class="route-airport-pill" style="border-color:#10b981">${r.arr}</div>`, iconOffset: [-18, -24] }) }).addTo(rdMapLayerGroup);
+        map.resize();
+        fitRouteMapToArc(arcPts);
 
-      let step = 0;
-      const initHdg = getRouteBearing(arcPts[0], arcPts[1]);
-      rdPlaneMarker = L.marker(startPt, {
-        icon: L.divIcon({
-          className: '',
-          html: `<div id="rd-live-plane-icon" style="transform: rotate(${initHdg}deg); width:22px; height:22px; display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 6px rgba(56,189,248,0.95));">
-                   <svg viewBox="0 0 24 24" width="18" height="18" fill="#38bdf8">
-                     <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
-                   </svg>
-                 </div>`,
-          iconSize: [22, 22],
-          iconAnchor: [11, 11]
-        })
-      }).addTo(rdMapLayerGroup);
-
-      rdLeafletMap.invalidateSize();
-      rdLeafletMap.fitBounds(L.latLngBounds(arcPts), { padding: [32, 32], maxZoom: 6 });
-
-      rdPlaneAnimTimer = setInterval(() => {
-        if (!rdPlaneMarker || arcPts.length < 2) return;
-        step = (step + 1) % (arcPts.length - 1);
-        const curr = arcPts[step];
-        const next = arcPts[step + 1];
-        const hdg = getRouteBearing(curr, next);
-        rdPlaneMarker.setLatLng(curr);
-        const iconEl = document.getElementById('rd-live-plane-icon');
-        if (iconEl) iconEl.style.transform = `rotate(${hdg}deg)`;
-      }, 45);
+        let step = 0;
+        rdPlaneAnimTimer = setInterval(() => {
+          if (!rdPlaneMarker || arcPts.length < 2) return;
+          step = (step + 1) % (arcPts.length - 1);
+          const curr = arcPts[step];
+          const next = arcPts[step + 1];
+          const hdg = getRouteBearing(curr, next);
+          rdPlaneMarker.setLngLat([curr[1], curr[0]]);
+          planeEl.style.transform = `rotate(${hdg}deg)`;
+        }, 50);
+      }).catch(() => {});
     }
 
     function toggleRoute2DMap() {
@@ -6604,20 +6778,73 @@
       playCockpitSfx('slide');
       if (!isHidden) {
         btn.className = 'px-2.5 py-1 rounded-full bg-sky-400 text-slate-950 font-mono text-[10px] font-extrabold shadow-[0_0_12px_rgba(56,189,248,0.5)] transition';
-        setTimeout(() => renderSelectedRouteOn2DMap(), 60);
+        setTimeout(() => {
+          // Reference-app style: open directly as 3D globe
+          isRouteMap3D = true;
+          const modeBtn = document.getElementById('rd-3d-mode-btn');
+          if (modeBtn) {
+            modeBtn.textContent = '🗺️ 2D Flat';
+            modeBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 border border-amber-300 font-mono text-[10px] font-extrabold shadow-[0_0_12px_rgba(245,158,11,0.5)] active:scale-95 transition';
+          }
+          renderSelectedRouteOn2DMap();
+        }, 80);
       } else {
         btn.className = 'px-2.5 py-1 rounded-full bg-[#0e1624] border border-sky-400/45 text-sky-300 font-mono text-[10px] font-extrabold transition';
         if (rdPlaneAnimTimer) clearInterval(rdPlaneAnimTimer);
       }
     }
 
+    function toggleMap3DPerspective(forceOn) {
+      const panel = document.getElementById('rd-2d-map-panel');
+      const btn = document.getElementById('rd-3d-mode-btn');
+      const horizon = document.getElementById('rd-3d-horizon-glow');
+      if (!btn) return;
+
+      if (typeof forceOn === 'boolean') isRouteMap3D = forceOn;
+      else isRouteMap3D = !isRouteMap3D;
+      playCockpitSfx('slide');
+
+      if (isRouteMap3D) {
+        if (panel) panel.classList.add('is-3d-mode');
+        if (horizon) horizon.classList.add('hidden'); // real globe needs no fake horizon bar
+        btn.textContent = '🗺️ 2D Flat';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 border border-amber-300 font-mono text-[10px] font-extrabold shadow-[0_0_12px_rgba(245,158,11,0.5)] active:scale-95 transition';
+        if (rdMap) {
+          try { if (rdMap.setProjection) rdMap.setProjection({ type: 'globe' }); } catch (e) {}
+          applyGlobeAtmosphere(true);
+          // Match reference: show whole sphere, slight zoom out, user can drag-rotate
+          const z = Math.min(rdMap.getZoom(), 2.4);
+          rdMap.easeTo({ pitch: 0, bearing: rdMap.getBearing(), zoom: z, duration: 1000 });
+          if (rdMapArcPts && rdMapArcPts.length) setTimeout(() => fitRouteMapToArc(rdMapArcPts), 200);
+        }
+      } else {
+        if (panel) panel.classList.remove('is-3d-mode');
+        if (horizon) horizon.classList.add('hidden');
+        btn.textContent = '🌍 3D Globe';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-[#070d19]/95 border border-amber-400/55 font-mono text-[10px] font-extrabold text-amber-300 shadow-lg hover:bg-amber-400 hover:text-slate-950 active:scale-95 transition';
+        if (rdMap) {
+          try { if (rdMap.setProjection) rdMap.setProjection({ type: 'mercator' }); } catch (e) {}
+          applyGlobeAtmosphere(false);
+          rdMap.easeTo({ pitch: 0, bearing: 0, duration: 700 });
+          if (rdMapArcPts && rdMapArcPts.length) setTimeout(() => fitRouteMapToArc(rdMapArcPts), 150);
+        }
+      }
+      if (rdMap) setTimeout(() => { try { rdMap.resize(); } catch (e) {} }, 450);
+    }
+
     function closeRouteDetailModal() {
       stopRoutePhotoAutoSlide();
-      if (rdPlaneAnimTimer) clearInterval(rdPlaneAnimTimer);
+      destroyRouteMap();
+      isRouteMap3D = false;
       const panel = document.getElementById('rd-2d-map-panel');
       const btn = document.getElementById('rd-toggle-map-btn');
-      if (panel) panel.classList.add('hidden');
+      const modeBtn = document.getElementById('rd-3d-mode-btn');
+      if (panel) { panel.classList.add('hidden'); panel.classList.remove('is-3d-mode'); }
       if (btn) btn.className = 'px-2.5 py-1 rounded-full bg-[#0e1624] border border-sky-400/45 text-sky-300 font-mono text-[10px] font-extrabold transition';
+      if (modeBtn) {
+        modeBtn.textContent = '🌍 3D Globe';
+        modeBtn.className = 'px-2.5 py-1 rounded-lg bg-[#070d19]/95 border border-amber-400/55 font-mono text-[10px] font-extrabold text-amber-300 shadow-lg hover:bg-amber-400 hover:text-slate-950 active:scale-95 transition';
+      }
       document.getElementById('route-detail-modal').classList.add('hidden');
       currentRouteModalObj = null;
     }
