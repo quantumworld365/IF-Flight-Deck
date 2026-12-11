@@ -127,6 +127,117 @@
     }
   </style>
 
+<!-- =====================================================================
+       TEMP FEATURE: SHARP ROTATING OUTLINE BORDER ON BOTTOM NAVIGATION BAR
+       (Hataane ke liye bas is poore comment block ko delete kar dein)
+       ===================================================================== -->
+  <style id="temp-nav-glow-border">
+    /* 1. CUSTOMIZATION SETTINGS (Yahan se Color, Speed & Direction badlein) */
+    :root {
+      --nav-glow-color-1: #ec4899;     /* Pink / Magenta Beam */
+      --nav-glow-color-2: #8b5cf6;     /* Purple Core */
+      --nav-glow-color-3: #3b82f6;     /* Electric Blue Trail */
+      --nav-glow-speed: 5s;          /* Speed: 2s = Fast, 5s = Slow */
+      --nav-glow-direction: normal;    /* 'normal' = Clockwise | 'reverse' = Anti-Clockwise */
+      --nav-border-thickness: 1.5px;     /* Outline ki motai (1.5px ya 2px) */
+    }
+
+    @property --nav-glow-angle {
+      syntax: '<angle>';
+      initial-value: 0deg;
+      inherits: false;
+    }
+
+    @keyframes rotateNavGlowBeam {
+      0%   { --nav-glow-angle: 0deg; }
+      100% { --nav-glow-angle: 360deg; }
+    }
+
+    /* Navigation Bar par Sirf Sharp Rotating Outline Lagana */
+    nav.fixed {
+      position: fixed !important;
+      border-color: transparent !important;
+      background-clip: padding-box !important;
+    }
+
+    nav.fixed::before {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--nav-border-thickness));
+      border-radius: inherit;
+      padding: var(--nav-border-thickness);
+      background: conic-gradient(
+        from var(--nav-glow-angle),
+        transparent 0deg,
+        transparent 65deg,
+        var(--nav-glow-color-1) 115deg,
+        var(--nav-glow-color-2) 150deg,
+        var(--nav-glow-color-3) 185deg,
+        transparent 230deg,
+        transparent 360deg
+      );
+      -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 40;
+      animation: rotateNavGlowBeam var(--nav-glow-speed) linear infinite var(--nav-glow-direction);
+    }
+  </style>
+  <!-- =================== END TEMP NAV GLOW BORDER =================== -->
+
+<!-- =====================================================================
+       TEMP FEATURE: LIQUID GLASSMORPHISM UI FOR BOTTOM NAVIGATION BAR
+       (Hataane ke liye bas is poore comment block ko delete kar dein)
+       ===================================================================== -->
+  <style id="temp-nav-glassmorphism">
+    /* 1. CUSTOMIZATION CONTROLS (Yahan se Blur, Transparency & Tint badlein) */
+    :root {
+      --glass-bg-color: rgba(7, 13, 25, 0.35);        /* Transparency: 0.35 = Zyada Transparent, 0.75 = Dark Glass */
+      --glass-blur-strength: 14px;                      /* Frost Blur: 10px = Light, 24px = Heavy Frosted Glass */
+      --glass-saturation: 165%;                         /* Peeche ke colors ko vibrant dikhane ke liye */
+      --glass-border-light: rgba(255, 255, 255, 0.16);  /* Glass ka crisp outer edge */
+      --glass-top-specular: rgba(255, 255, 255, 0.28);  /* Upar ki chamakti hui glass reflection line */
+      --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);  /* Floating depth shadow */
+    }
+
+    /* Navigation Bar par Frosted Liquid Glass Effect Lagana */
+    nav.fixed {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(255, 255, 255, 0.02) 35%,
+        transparent 100%
+      ), var(--glass-bg-color) !important;
+      backdrop-filter: blur(var(--glass-blur-strength)) saturate(var(--glass-saturation)) !important;
+      -webkit-backdrop-filter: blur(var(--glass-blur-strength)) saturate(var(--glass-saturation)) !important;
+      border: 1px solid var(--glass-border-light) !important;
+      box-shadow:
+        inset 0 1px 1px var(--glass-top-specular),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.05),
+        var(--glass-shadow) !important;
+    }
+
+    /* Active & Center Profile Buttons ko bhi Translucent Glass Look Dena */
+    nav.fixed button {
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    nav.fixed #nav-btn-profile,
+    nav.fixed #nav-profile {
+      background-color: rgba(17, 27, 46, 0.55) !important;
+      border-color: rgba(255, 255, 255, 0.14) !important;
+      
+    }
+  </style>
+  <!-- =================== END TEMP NAV GLASSMORPHISM =================== -->
+
 </head>
 <body class="min-h-screen flex justify-center bg-[#040811] selection:bg-sky-500/30 selection:text-sky-200">
 
@@ -3834,7 +3945,7 @@
       { id: 'rw-52', type: 'rw', airline: 'Air India', code: 'AIC', callsign: 'AIRINDIA 302', flightNo: 'AI302', dep: 'VIDP', depName: 'New Delhi Indira Gandhi', arr: 'YSSY', arrName: 'Sydney Kingsford Smith', aircraftIcao: 'B788', aircraftName: 'Boeing 787-8 Dreamliner', distanceNm: 5630, blockTime: '12h 30m', cruiseFL: 'FL370 / FL390', rankTag: 'India–Australia Dreamliner', estFuelKg: 74000, waypoints: 'VIDP KKJ A791 BKK M750 WSSS G580 YSSY' },
       { id: 'rw-53', type: 'rw', airline: 'Japan Airlines', code: 'JAL', callsign: 'JAPANAIR 729', flightNo: 'JL729', dep: 'RJAA', depName: 'Tokyo Narita', arr: 'VOBL', arrName: 'Bengaluru Kempegowda', aircraftIcao: 'B788', aircraftName: 'Boeing 787-8 Dreamliner', distanceNm: 3590, blockTime: '08h 55m', cruiseFL: 'FL380', rankTag: 'Japan–India Tech Corridor', estFuelKg: 48500, waypoints: 'RJAA SEKIY Y20 KAGIS A1 TPE M750 BKK P762 VOBL' },
       { id: 'rw-56', type: 'rw', airline: 'United Airlines', code: 'UAL', callsign: 'UNITED 960', flightNo: 'UA960', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EDDF', arrName: 'Frankfurt am Main', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 3350, blockTime: '07h 50m', cruiseFL: 'FL370 / FL390', rankTag: 'Transatlantic 787-10 Trunk', estFuelKg: 48000, waypoints: 'KJFK BETTE ACK NAT-C DOGAL UL602 RKN EDDF' },
-      { id: 'rw-57', type: 'rw', airline: 'Etihad Airways', code: 'ETD', callsign: 'ETIHAD 204', flightNo: 'EY204', dep: 'OMDB', depName: 'Dubai International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL390', rankTag: 'High-Density 787-10 Shuttle', estFuelKg: 18500, waypoints: 'OMDB LUDID M677 PASOV P574 BISET VABB' },
+      //{ id: 'rw-57', type: 'rw', airline: 'Etihad Airways', code: 'ETD', callsign: 'ETIHAD 204', flightNo: 'EY204', dep: 'OMDB', depName: 'Dubai International', arr: 'VABB', arrName: 'Mumbai Chhatrapati Shivaji', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 1042, blockTime: '02h 55m', cruiseFL: 'FL390', rankTag: 'High-Density 787-10 Shuttle', estFuelKg: 18500, waypoints: 'OMDB LUDID M677 PASOV P574 BISET VABB' },
       { id: 'rw-58', type: 'rw', airline: 'All Nippon Airways', code: 'ANA', callsign: 'ALL NIPPON 801', flightNo: 'NH801', dep: 'RJAA', depName: 'Tokyo Narita', arr: 'WSSS', arrName: 'Singapore Changi', aircraftIcao: 'B78X', aircraftName: 'Boeing 787-10 Dreamliner', distanceNm: 2890, blockTime: '07h 05m', cruiseFL: 'FL380 / FL400', rankTag: 'ANA 787-10 Asia Flagship', estFuelKg: 43000, waypoints: 'RJAA SEKIY Y20 KAGIS A1 APU M750 VPL WSSS' },
       { id: 'rw-60', type: 'rw', airline: 'Delta Air Lines', code: 'DAL', callsign: 'DELTA 106', flightNo: 'DL106', dep: 'KJFK', depName: 'New York JFK Intl', arr: 'EDDF', arrName: 'Frankfurt am Main', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 3350, blockTime: '07h 45m', cruiseFL: 'FL370 / FL390', rankTag: 'Delta Transatlantic A330-300', estFuelKg: 49500, waypoints: 'KJFK BETTE ACK NAT-C DOGAL UL602 RKN EDDF' },
       { id: 'rw-61', type: 'rw', airline: 'Singapore Airlines', code: 'SIA', callsign: 'SINGAPORE 972', flightNo: 'SQ972', dep: 'WSSS', depName: 'Singapore Changi', arr: 'VTBS', arrName: 'Bangkok Suvarnabhumi', aircraftIcao: 'A333', aircraftName: 'Airbus A330-300', distanceNm: 775, blockTime: '02h 25m', cruiseFL: 'FL370', rankTag: 'ASEAN Trunk A330-300', estFuelKg: 15500, waypoints: 'WSSS AKOMA M754 BKK VTBS' },
@@ -7144,7 +7255,7 @@
                   }"
                 >
                   <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                    <div class="w-5 h-5 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
                       isChecked
                         ? 'bg-emerald-400 border-emerald-300 text-slate-950 font-extrabold'
                         : 'bg-[#0e1624] border-slate-600 text-transparent'
